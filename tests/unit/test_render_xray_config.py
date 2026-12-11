@@ -1,6 +1,5 @@
 from scripts.render_xray_config import build_config, parse_vless
 
-
 URI = (
     "vless://11111111-1111-4111-8111-111111111111@proxy.example:443?"
     "encryption=none&flow=xtls-rprx-vision&fp=firefox&pbk=publickey123&"
