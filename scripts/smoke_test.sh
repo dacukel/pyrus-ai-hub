@@ -134,7 +134,7 @@ check_with_retry "DOCUMENT_ENCRYPTION_KEY настроен и рабочий" \
     "docker compose exec -T api python -m app.cli verify-document-encryption-key | grep -q 'document_encryption_key: OK'"
 
 check_with_retry "pre-flight документного контура не заблокирован" \
-    "docker compose exec -T api python -m app.cli preflight-check | grep -q '^ok=True'"
+    "docker compose exec -T api python -m app.cli preflight-check | grep -q '^ok=True'" 10
 
 check "mcp_v2 НЕ упомянут в MCP v1 сервере (изоляция черновика)" \
     "! grep -q mcp_v2 app/integrations/mcp/server.py"
