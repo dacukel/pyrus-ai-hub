@@ -19,9 +19,9 @@
 #      раздел 7, одинаковыми для api/worker/beat/mcp/mcp_v2);
 #   4. docker compose up -d --force-recreate;
 #   5. alembic upgrade head;
-#   6. pytest -q ×2 (проверка на flakiness), ruff check, mypy app/ —
-#      ВНУТРИ пересозданного контейнера (реальный задеплоенный код, не
-#      локальная копия);
+#   6. portable pytest -q ×2 (проверка на flakiness), ruff check, mypy app/ —
+#      ВНУТРИ пересозданного контейнера. Интеграционные тесты tenant-данных
+#      НЕ запускаются против рабочей БД; их явный opt-in описан ниже;
 #   7. scripts/smoke_test.sh;
 #   8. docker compose ps — финальный статус.
 #
@@ -31,6 +31,11 @@
 # откатить).
 
 set -euo pipefail
+
+# This script is also run from an interactive SSH terminal. Git may otherwise
+# open a pager for `diff --stat`, leaving a deploy apparently frozen until the
+# operator presses q. A deploy must be non-interactive and deterministic.
+export GIT_PAGER=cat
 
 cd "$(dirname "$0")/.."
 
@@ -64,7 +69,7 @@ SERVICES="${DEPLOY_SERVICES:-api worker worker_documents worker_ocr worker_ai wo
 echo "=== 1. git status/diff (что будет задеплоено) ==="
 git status --short
 echo "---"
-git diff --stat HEAD 2>/dev/null || echo "(нет предыдущего коммита — первый деплой)"
+git --no-pager diff --stat HEAD 2>/dev/null || echo "(нет предыдущего коммита — первый деплой)"
 
 echo
 echo "=== 2. версия сборки ==="
@@ -92,10 +97,21 @@ docker compose exec -T api alembic upgrade head
 docker compose exec -T api alembic current
 
 echo
-echo "=== 6. pytest -q (проход 1/2) ==="
-docker compose exec -T api pytest -q
-echo "=== 6. pytest -q (проход 2/2, проверка на flakiness) ==="
-docker compose exec -T api pytest -q
+echo "=== 6. portable pytest -q (проход 1/2) ==="
+docker compose exec -T api pytest -q tests/unit
+echo "=== 6. portable pytest -q (проход 2/2, проверка на flakiness) ==="
+docker compose exec -T api pytest -q tests/unit
+
+if [[ "${DEPLOY_RUN_INTEGRATION_TESTS:-0}" == "1" ]]; then
+  if [[ -z "${DEPLOY_TEST_DATABASE_URL:-}" ]]; then
+    echo "ОШИБКА: для integration-тестов задайте DEPLOY_TEST_DATABASE_URL отдельной тестовой БД." >&2
+    echo "Рабочая DATABASE_URL намеренно не используется для интеграционного набора." >&2
+    exit 1
+  fi
+  echo "=== 6b. integration pytest (явно разрешено оператором) ==="
+  docker compose exec -T -e APP_ENV=test -e DATABASE_URL="${DEPLOY_TEST_DATABASE_URL}" api pytest -q tests/integration
+fi
+
 echo "=== 6. ruff check ==="
 docker compose exec -T api ruff check app/ tests/
 echo "=== 6. mypy app/ ==="

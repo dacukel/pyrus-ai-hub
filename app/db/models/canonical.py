@@ -20,6 +20,7 @@ import datetime
 import decimal
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     DateTime,
     ForeignKey,
@@ -373,7 +374,9 @@ class ProvenanceLink(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     canonical_entity_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    canonical_entity_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    # This generic key may contain an internal row id or an external Pyrus id.
+    # External identifiers are not bounded by PostgreSQL INT4.
+    canonical_entity_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     source_type: Mapped[str] = mapped_column(String(32), nullable=False)  # task_field|document_cell|document_fragment
     # Раздел G5-финал/13: живой EXPLAIN ANALYZE на metric lineage показал
     # 2.1с/261k buffer hits — EXISTS(...WHERE pl.task_id = tf.task_id) делал

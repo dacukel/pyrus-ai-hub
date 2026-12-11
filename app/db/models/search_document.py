@@ -2,6 +2,7 @@ import datetime
 
 from sqlalchemy import (
     ARRAY,
+    BigInteger,
     Boolean,
     DateTime,
     Float,
@@ -33,7 +34,7 @@ class TaskSearchDocument(Base):
     task_id: Mapped[int] = mapped_column(
         ForeignKey("pyrus_tasks.id", ondelete="CASCADE"), unique=True, nullable=False
     )
-    pyrus_task_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    pyrus_task_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     primary_source_id: Mapped[int | None] = mapped_column(
         ForeignKey("pyrus_sources.id", ondelete="SET NULL"), nullable=True, index=True
     )
