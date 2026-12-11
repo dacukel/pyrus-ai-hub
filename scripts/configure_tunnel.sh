@@ -69,11 +69,17 @@ trap - EXIT
 
 systemctl daemon-reload
 systemctl restart "$SERVICE"
+stable=0
 for ((attempt=0; attempt<15; attempt++)); do
   if systemctl is-active --quiet "$SERVICE"; then
-    ok "Secure MCP Tunnel service: active"
-    echo "Теперь в ChatGPT Web обновите подключение и повторите создание плагина."
-    exit 0
+    ((stable += 1))
+    if (( stable >= 3 )); then
+      ok "Secure MCP Tunnel service: active"
+      echo "Теперь в ChatGPT Web обновите подключение и повторите создание плагина."
+      exit 0
+    fi
+  else
+    stable=0
   fi
   sleep 2
 done

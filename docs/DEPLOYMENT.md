@@ -114,7 +114,9 @@ sudo journalctl -u pyrus-ai-hub-mcp-tunnel.service -n 80 --no-pager
 ```
 
 В Platform OpenAI создайте отдельный Runtime API key с `Tunnels Read + Use`.
-Не подставляйте вместо него project key, Tracking ID или admin key.
+Полный секрет ключа может иметь формат `sk-proj-...`; это допустимо при
+наличии `Tunnels Read + Use` в той же Platform organization. Не подставляйте
+Tracking ID или admin key.
 
 ## Переезд и обновление
 

@@ -37,7 +37,7 @@ OpenAI Tunnel runtime API key (Tunnels Read + Use):
 - VLESS-ссылку;
 - Tunnel ID;
 - Admin API key;
-- обычный project API key, у которого нет прав Tunnels Read + Use.
+- ключ, в правах которого нет `Tunnels Read + Use`.
 
 ## Шаг 1. Создать runtime API key
 
@@ -78,10 +78,12 @@ OpenAI разделяет права создания туннеля и прав
 
 Проверьте `sudo /opt/pyrus-ai-hub/scripts/status.sh`. Состояние `activating` или
 `failed` вместе с сообщением `control plane API key is malformed` обычно означает,
-что вставлен не секрет ключа туннеля, а Tracking ID, ключ другого проекта или
-ключ без права `Tunnels Use`. Создайте новый Restricted key в той же Platform
-organization, включите только `Tunnels Read` и `Tunnels Use`, затем повторите
-шаг Tunnel установщика. Для уже установленного Hub достаточно выполнить:
+что tunnel-client получил не полный секрет, Tracking ID, лишний текст или
+строку `file:/...` вместо содержимого ключа. В Hub путь к секретному файлу
+передаётся через параметр `--control-plane.api-key file:/...`; не подменяйте
+его переменной со значением `file:/...`. Проверьте также права `Tunnels Read`
+и `Tunnels Use` в той же Platform organization. Для уже установленного Hub
+достаточно выполнить:
 
 ```bash
 sudo /opt/pyrus-ai-hub/scripts/configure_tunnel.sh

@@ -103,9 +103,14 @@ validate_tunnel_key_hint() {
   fi
 }
 wait_for_service_active() {
-  local unit="$1" attempt
+  local unit="$1" attempt stable=0
   for ((attempt=0; attempt<15; attempt++)); do
-    systemctl is-active --quiet "$unit" && return 0
+    if systemctl is-active --quiet "$unit"; then
+      ((stable += 1))
+      ((stable >= 3)) && return 0
+    else
+      stable=0
+    fi
     sleep 2
   done
   return 1

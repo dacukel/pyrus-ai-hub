@@ -50,8 +50,9 @@ VLESS-ссылка нужна только установщику на VM. Её 
 при этом остаётся на `http://127.0.0.1:8092/mcp` и не открывается в интернет.
 
 У туннеля должны быть отдельные значения `tunnel_id` и Runtime API key.
-Project API key для OpenAI-моделей, Tracking ID и admin key нельзя считать
-заменой runtime key.
+Ключ с форматом `sk-proj-...` не является ошибкой сам по себе: если в его
+правах есть `Tunnels Read + Use`, он может использоваться как runtime key.
+Tracking ID и admin key нельзя считать заменой runtime key.
 
 Если непонятно, где создать эти значения, используйте отдельную пошаговую
 [инструкцию по Tunnel и Runtime API key](OPENAI_TUNNEL_SETUP_RU.md) с
