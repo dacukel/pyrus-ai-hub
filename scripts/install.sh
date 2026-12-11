@@ -96,7 +96,7 @@ validate_tunnel_key_hint() {
   case "$value" in
     key_*) fail "введён Tracking ID (key_...). Нужен полный секретный Runtime API key, который показывается один раз после Create new secret key" ;;
     tunnel_*) fail "введён Tunnel ID. Нужен отдельный Runtime API key с Tunnels Read + Use" ;;
-    sk-proj-*) fail "введён обычный Project API key (sk-proj-...). Для tunnel-client нужен отдельный Runtime API key из Organization → API keys с правами Tunnels Read + Use; скопируйте его секрет сразу после создания" ;;
+    sk-proj-*) fail "введён обычный Project API key (sk-proj-...). Его можно указать на шаге 2 для AI-анализа, но на шаге 4 нужен отдельный Runtime API key из Organization → API keys с правами Tunnels Read + Use; скопируйте его секрет сразу после создания" ;;
   esac
   if [[ "$value" != sk-* ]]; then
     warn "Ключ не начинается с sk-. Проверьте, что это полный секрет OpenAI, а не Tracking ID или Tunnel ID."
@@ -307,7 +307,7 @@ fi
 
 section "Шаг 4/6 — подключение ChatGPT через Secure MCP Tunnel"
 info "Tunnel ID берётся в Platform OpenAI → Tunnels. Runtime API key создаётся в Organization → API keys."
-info "Для ключа выберите Restricted и права Tunnels Read + Use. Project API key, Tracking ID и Admin API key не подходят."
+info "Для ключа выберите Restricted и права Tunnels Read + Use. Project API key sk-proj-... вводится только на шаге 2; на шаге 4 он не подходит. Tracking ID и Admin API key тоже не подходят."
 info "Подробная инструкция с иллюстрациями: docs/OPENAI_TUNNEL_SETUP_RU.md"
 info "Вставляйте полный секретный ключ OpenAI (обычно начинается с sk-). Во время ввода символы не отображаются."
 info "key_... — это Tracking ID, tunnel_... — это Tunnel ID; оба значения сюда не подходят."
