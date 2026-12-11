@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Приглашения — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Приглашения (внутренние и внешние)</h2>{% endblock %}
+{% block content %}
+<p class="muted">Приглашение — точный email, роль, явный whitelist источников/доменов/инструментов. Роль owner через приглашение создать нельзя. См. также <a href="/access/users">Пользователи и доступ</a>.</p>
+
+<div class="card">
+  <form method="get" action="/access/invites">
+    <label>Статус:
+      <select name="status" onchange="this.form.submit()">
+        <option value="">все</option>
+        {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if s == status else '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+  <p><a href="{{ new_invite_url or '/access/invites/new' }}">+ выдать доступ</a></p>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>ID</th><th>Email</th><th>Тип</th><th>Роль</th><th>Статус</th><th>Истекает</th><th></th></tr>
+    {% for inv in invites %}
+    <tr>
+      <td>{{ inv.id }}</td>
+      <td>{{ inv.expected_email }}</td>
+      <td>{{ inv.user_type }}</td>
+      <td>{{ inv.assigned_role }}</td>
+      <td>{{ inv.status }}</td>
+      <td>{{ inv.expires_at | fmt_dt if inv.expires_at else 'без срока' }}</td>
+      <td><a href="/access/invites/{{ inv.id }}">детали →</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

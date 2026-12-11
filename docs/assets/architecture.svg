@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Pyrus AI Hub architecture</title>
+  <desc id="desc">Pyrus flows through discovery, synchronization, encrypted storage and document processing to read-only MCP tools and ChatGPT.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#172554"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#020617" flood-opacity=".35"/>
+    </filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#93c5fd"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="360" rx="24" fill="url(#bg)"/>
+  <text x="52" y="52" fill="#e0f2fe" font-family="Arial, sans-serif" font-size="24" font-weight="700">Evidence layer between Pyrus and ChatGPT</text>
+  <text x="52" y="80" fill="#94a3b8" font-family="Arial, sans-serif" font-size="15">Read-only sync, history, document processing and controlled delivery</text>
+  <g filter="url(#shadow)" font-family="Arial, sans-serif">
+    <g transform="translate(52 132)">
+      <rect width="150" height="110" rx="16" fill="#1d4ed8"/>
+      <text x="20" y="42" fill="white" font-size="18" font-weight="700">Pyrus</text>
+      <text x="20" y="69" fill="#bfdbfe" font-size="14">tasks and files</text>
+      <text x="20" y="90" fill="#bfdbfe" font-size="14">API read access</text>
+    </g>
+    <g transform="translate(258 132)">
+      <rect width="180" height="110" rx="16" fill="#334155"/>
+      <text x="20" y="38" fill="white" font-size="17" font-weight="700">Sync + governance</text>
+      <text x="20" y="66" fill="#cbd5e1" font-size="14">pagination</text>
+      <text x="20" y="87" fill="#cbd5e1" font-size="14">reconciliation</text>
+    </g>
+    <g transform="translate(494 112)">
+      <rect width="220" height="150" rx="16" fill="#0f766e"/>
+      <text x="20" y="38" fill="white" font-size="17" font-weight="700">Hub storage</text>
+      <text x="20" y="68" fill="#ccfbf1" font-size="14">PostgreSQL</text>
+      <text x="20" y="90" fill="#ccfbf1" font-size="14">snapshots and events</text>
+      <text x="20" y="112" fill="#ccfbf1" font-size="14">file version chains</text>
+      <text x="20" y="134" fill="#ccfbf1" font-size="14">provenance and coverage</text>
+    </g>
+    <g transform="translate(770 82)">
+      <rect width="180" height="95" rx="16" fill="#7c3aed"/>
+      <text x="20" y="37" fill="white" font-size="17" font-weight="700">Documents</text>
+      <text x="20" y="64" fill="#ede9fe" font-size="14">AV, text, OCR, index</text>
+      <text x="20" y="84" fill="#ede9fe" font-size="14">tables and fragments</text>
+    </g>
+    <g transform="translate(770 197)">
+      <rect width="180" height="95" rx="16" fill="#be185d"/>
+      <text x="20" y="37" fill="white" font-size="17" font-weight="700">MCP v2</text>
+      <text x="20" y="64" fill="#fce7f3" font-size="14">read-only tools</text>
+      <text x="20" y="84" fill="#fce7f3" font-size="14">temporary artifacts</text>
+    </g>
+    <g transform="translate(1004 132)">
+      <rect width="140" height="110" rx="16" fill="#f59e0b"/>
+      <text x="20" y="42" fill="#451a03" font-size="18" font-weight="700">ChatGPT</text>
+      <text x="20" y="69" fill="#78350f" font-size="14">natural language</text>
+      <text x="20" y="90" fill="#78350f" font-size="14">evidence-aware answer</text>
+    </g>
+  </g>
+  <g stroke="#93c5fd" stroke-width="3" fill="none" marker-end="url(#arrow)">
+    <path d="M202 187 H250"/><path d="M438 187 H486"/><path d="M714 150 H762"/><path d="M714 224 H762"/><path d="M950 224 H996"/>
+  </g>
+  <text x="52" y="316" fill="#94a3b8" font-family="Arial, sans-serif" font-size="13">The tenant chooses the source scope and field mappings. The connector does not write back to Pyrus.</text>
+</svg>

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Проверка результатов — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Проверка результатов анализа</h2>{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h3>Не проверено ({{ not_reviewed|length }})</h3>
+  <table>
+    <tr><th>Задача</th><th>Уверенность</th><th>Summary</th><th>Оценка</th></tr>
+    {% for entry in not_reviewed %}
+    <tr>
+      <td>{% if entry.task %}<a href="/tasks/{{ entry.task.pyrus_task_id }}">{{ entry.task.pyrus_task_id }}</a>{% endif %}</td>
+      <td>{{ entry.result.confidence | fmt_pct if entry.result.confidence is not none else '—' }}</td>
+      <td>{{ (entry.result.result_json.summary or '')[:150] }}</td>
+      <td>
+        <form method="post" action="/reviews/{{ entry.result.id }}" class="filters">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <select name="rating">
+            {% for r in ratings %}<option value="{{ r.value }}">{{ r.value }}</option>{% endfor %}
+          </select>
+          <input type="text" name="comment" placeholder="комментарий (необязательно)">
+          <button type="submit" class="primary">Сохранить</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="4" class="muted">Все результаты проверены.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Низкая уверенность ({{ low_confidence|length }})</h3>
+  <table>
+    <tr><th>Задача</th><th>Уверенность</th></tr>
+    {% for entry in low_confidence %}
+    <tr><td>{% if entry.task %}<a href="/tasks/{{ entry.task.pyrus_task_id }}">{{ entry.task.pyrus_task_id }}</a>{% endif %}</td><td>{{ entry.result.confidence | fmt_pct }}</td></tr>
+    {% else %}<tr><td colspan="2" class="muted">Нет.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>validation_failed ({{ validation_failed|length }})</h3>
+  <table>
+    <tr><th>Задача</th><th>Job ID</th><th>Ошибка</th></tr>
+    {% for entry in validation_failed %}
+    <tr>
+      <td>{% if entry.task %}<a href="/tasks/{{ entry.task.pyrus_task_id }}">{{ entry.task.pyrus_task_id }}</a>{% endif %}</td>
+      <td>{{ entry.job.id }}</td>
+      <td class="muted">{{ (entry.job.error or '')[:150] }}</td>
+    </tr>
+    {% else %}<tr><td colspan="3" class="muted">Нет.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Устаревшие (stale) ({{ stale_results|length }})</h3>
+  <table>
+    <tr><th>Задача</th><th>Уверенность</th></tr>
+    {% for entry in stale_results %}
+    <tr><td>{% if entry.task %}<a href="/tasks/{{ entry.task.pyrus_task_id }}">{{ entry.task.pyrus_task_id }}</a>{% endif %}</td><td>{{ entry.result.confidence | fmt_pct if entry.result.confidence is not none else '—' }}</td></tr>
+    {% else %}<tr><td colspan="2" class="muted">Нет.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<p class="muted">Оценка сохраняется только в локальной БД (analysis_reviews) и никогда не отправляется в Pyrus.</p>
+{% endblock %}

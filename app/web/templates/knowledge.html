@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}База знаний — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>База знаний</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <table>
+    <tr><th>Заголовок</th><th>Раздел</th><th>Статус синхр.</th><th>Видима в ChatGPT</th><th>Версия</th><th>Обновлена</th></tr>
+    {% for a in articles %}
+    <tr>
+      <td><a href="/knowledge/{{ a.id }}">{{ a.title }}</a></td>
+      <td>{{ sections.get(a.section_id, '—') }}</td>
+      <td><span class="badge {{ 'ok' if a.sync_status == 'active' else ('danger' if a.sync_status == 'possibly_deleted' else 'warn') }}">{{ a.sync_status }}</span></td>
+      <td><span class="badge {{ 'ok' if a.document_chat_visible else 'muted' }}">{{ 'да' if a.document_chat_visible else 'нет' }}</span></td>
+      <td>{{ a.pyrus_version or '—' }}</td>
+      <td>{{ a.synced_at | fmt_dt }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Аудит — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Журнал аудита</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <table>
+    <tr><th>Время</th><th>Актор</th><th>Действие</th><th>Тип объекта</th><th>ID объекта</th><th>IP</th><th>Детали</th></tr>
+    {% for e in entries %}
+    <tr>
+      <td>{{ e.created_at | fmt_dt }}</td>
+      <td>{{ e.actor }}</td>
+      <td>{{ e.action }}</td>
+      <td>{{ e.entity_type or '—' }}</td>
+      <td>{{ e.entity_id or '—' }}</td>
+      <td>{{ e.ip_address or '—' }}</td>
+      <td class="muted">{{ e.details_json }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<p class="muted">Пароли, API-ключи, полные тексты задач, сырые prompts и заголовки Authorization/cookies в аудит не пишутся.</p>
+{% endblock %}

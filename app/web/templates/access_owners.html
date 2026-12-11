@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Владельцы — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Владельцы</h2>{% endblock %}
+{% block content %}
+<p class="muted">
+  Read-only. Изменение списка owner email — только через CLI на сервере
+  (<code>python -m app.cli add-owner-email/remove-owner-email/list-owner-emails</code>), не через эту
+  страницу и не через обычный POST-запрос — раздел 14 явно запрещает менять OIDC_OWNER_EMAILS из Web UI.
+</p>
+<div class="card">
+  <h3>Подтверждённые owner email (OIDC_OWNER_EMAILS)</h3>
+  {% if owner_emails %}
+  <ul>{% for e in owner_emails %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">Список пуст.</p>{% endif %}
+</div>
+<div class="card">
+  <h3>Активные identity с ролью owner</h3>
+  <table>
+    <tr><th>Email</th><th>Provider</th><th>Первый вход</th><th>Последний вход</th></tr>
+    {% for i in identities %}
+    <tr><td>{{ i.email }}</td><td>{{ i.provider }}</td><td>{{ i.first_login_at | fmt_dt }}</td><td>{{ i.last_login_at | fmt_dt }}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">Ни один email из списка выше ещё не входил.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

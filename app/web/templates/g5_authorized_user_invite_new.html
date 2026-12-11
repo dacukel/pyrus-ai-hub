@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Новое приглашение — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Новое приглашение внешнего пользователя</h2>{% endblock %}
+{% block content %}
+{% if error %}<div class="card" style="border-color:#c00;"><strong>Ошибка:</strong> {{ error }}</div>{% endif %}
+<div class="card">
+  <form method="post" action="/authorized-users/invites/new">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <p><label>Email (точное совпадение при входе): <input type="email" name="email" required></label></p>
+    <p><label>Provider: <input type="text" name="provider" value="auth0" required></label></p>
+    <p><label>Роль (НЕ owner):
+      <select name="role">
+        <option value="owners_office">owners_office</option>
+      </select>
+    </label></p>
+    <p><label>Разрешённые домены/витрины (через запятую, пусто = ничего):<br>
+      <input type="text" name="allowed_domains" style="width:100%" placeholder="Финансы, IT"></label></p>
+    <p><label>Разрешённые источники (pyrus_source_id через запятую, пусто = ничего):<br>
+      <input type="text" name="allowed_sources" style="width:100%" placeholder="18, 97"></label></p>
+    <p><label>Разрешённые MCP v2 tools (через запятую, пусто = ничего):<br>
+      <input type="text" name="allowed_tools" style="width:100%" placeholder="get_open_tasks, get_overdue_tasks, compare_periods"></label></p>
+    <p><label>Уровень доступа к документам:
+      <select name="document_access_level">
+        <option value="none">none</option>
+        <option value="policy_only">policy_only</option>
+      </select>
+    </label></p>
+    <p><label>Уровень финансового доступа:
+      <select name="financial_access_level">
+        <option value="none">none</option>
+        <option value="role_gated">role_gated</option>
+      </select>
+    </label></p>
+    <p><label>Истекает (ISO 8601): <input type="text" name="expires_at" placeholder="2026-12-31T00:00:00+00:00" required></label></p>
+    <button type="submit">Создать приглашение</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Проверка финансовых mappings — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Очередь проверки финансовых таблиц</h2>{% endblock %}
+{% block content %}
+<p class="muted">Не показаны значения ячеек — только заголовки. Определите номер колонки с суммой (обязательно для verified) и других полей.</p>
+
+{% if not mappings %}
+<p class="muted">Нет mappings, ожидающих проверки.</p>
+{% endif %}
+
+{% for m in mappings %}
+<div class="card">
+  <h3>#{{ m.id }} — {{ m.table_signature }} (источник {{ m.source_id or '—' }}, {{ m.table_count }} таблиц)</h3>
+  {% set headers = m.evidence.get('headers', []) if m.evidence else [] %}
+  <table>
+    <tr>{% for h in headers %}<th>[{{ loop.index0 }}] {{ h }}</th>{% endfor %}</tr>
+  </table>
+  {% if m.evidence and m.evidence.get('column_guesses') %}
+  <p class="muted">Кандидаты (не назначены автоматически): {{ m.evidence.get('column_guesses') }}</p>
+  {% endif %}
+
+  <form method="post" action="/financial-mappings/{{ m.id }}/review">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Статус:
+      <select name="status">
+        <option value="verified">verified</option>
+        <option value="probable">probable</option>
+        <option value="ambiguous">ambiguous</option>
+        <option value="not_applicable">not_applicable (не финансовая таблица)</option>
+        <option value="rejected">rejected</option>
+      </select>
+    </label><br>
+    <label>Колонка суммы: <input type="number" name="amount_column" min="0"></label>
+    <label>Валюта: <input type="number" name="currency_column" min="0"></label>
+    <label>Контрагент: <input type="number" name="counterparty_column" min="0"></label>
+    <label>Юр. лицо: <input type="number" name="legal_entity_column" min="0"></label><br>
+    <input type="text" name="comment" placeholder="комментарий (опционально)" style="width:300px;">
+    <button type="submit">Сохранить</button>
+  </form>
+</div>
+{% endfor %}
+{% endblock %}

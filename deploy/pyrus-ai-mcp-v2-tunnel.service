@@ -1,0 +1,31 @@
+[Unit]
+Description=Pyrus AI Hub - Secure MCP Tunnel client v2 (tunnel-client, OAuth/Auth0-protected)
+Documentation=https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+# Этап G6.1, раздел 18, обновлено после живого развёртывания (продолжение
+# Этапа G6.4): развёрнуто и enabled на VM 2026-08-24, отдельно от Tunnel v1
+# (/etc/pyrus-ai-tunnel.env, пользователь pyrus-mcp-tunnel, порт 8091) —
+# свой пользователь (pyrus-mcp-v2-tunnel), свой env-файл
+# (/etc/pyrus-ai-mcp-v2-tunnel.env, root:root, права 600), свой health-порт
+# (8093), свой рабочий каталог (/var/lib/pyrus-ai-v2-tunnel).
+
+[Service]
+Type=simple
+User=pyrus-mcp-v2-tunnel
+Group=pyrus-mcp-v2-tunnel
+EnvironmentFile=/etc/pyrus-ai-mcp-v2-tunnel.env
+ExecStart=/usr/local/bin/tunnel-client run --log.level=info --log.format=struct-text
+WorkingDirectory=/var/lib/pyrus-ai-v2-tunnel
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/pyrus-ai-v2-tunnel
+
+[Install]
+WantedBy=multi-user.target

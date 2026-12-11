@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Синхронизации Базы знаний — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>История синхронизации Базы знаний</h2>{% endblock %}
+{% block content %}
+<div class="coverage-banner">
+  Журнал событий knowledge_article_synced/knowledge_article_changed (audit_log) — отдельной таблицы sync runs для БЗ нет, история берётся из audit-журнала.
+</div>
+<div class="card">
+  <table>
+    <tr><th>Время</th><th>Событие</th><th>Article ID</th><th>Детали</th></tr>
+    {% for e in events %}
+    <tr>
+      <td>{{ e.created_at | fmt_dt }}</td>
+      <td><span class="badge {{ 'ok' if e.action == 'knowledge_article_synced' else 'warn' }}">{{ e.action }}</span></td>
+      <td><a href="/knowledge/{{ e.entity_id }}">{{ e.entity_id }}</a></td>
+      <td>{{ e.details_json }}</td>
+    </tr>
+    {% endfor %}
+    {% if not events %}
+    <tr><td colspan="4" class="muted">Событий пока нет</td></tr>
+    {% endif %}
+  </table>
+</div>
+{% endblock %}

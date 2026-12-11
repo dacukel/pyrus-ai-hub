@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Проверка mappings — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Проверка catalog field mappings</h2>{% endblock %}
+{% block content %}
+<p class="muted">Каждое catalog-поле Pyrus (юр.лица/отделы/контрагенты) требует ручного подтверждения выбранной колонки — раздел G5B/2. Пока не verified, значение используется только для отображения, не для подтверждённых витрин.</p>
+
+<div class="card">
+  <form method="get" action="/mappings/review">
+    <label>Статус:
+      <select name="status" onchange="this.form.submit()">
+        {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if s == status else '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+{% if not mappings %}
+<p class="muted">Нет mappings со статусом «{{ status }}».</p>
+{% endif %}
+
+{% for m in mappings %}
+<div class="card">
+  <h3>#{{ m.id }} — source_id={{ m.source_id }} field_id={{ m.pyrus_field_id }} ({{ m.canonical_entity }})</h3>
+  <p>occurrences: {{ m.occurrences }} | текущая колонка: {{ m.canonical_value_column if m.canonical_value_column is not none else '—' }} | версия: {{ m.mapping_version }}</p>
+  <table>
+    <tr>{% for h in m.headers %}<th>[{{ loop.index0 }}] {{ h }}</th>{% endfor %}</tr>
+    <tr>{% for v in m.sample_values %}<td>{{ v }}</td>{% endfor %}</tr>
+  </table>
+
+  <form method="post" action="/mappings/review/{{ m.id }}/approve" style="display:inline-block;margin-right:1em;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Колонка: <input type="number" name="column" min="0" max="{{ m.headers|length - 1 }}" required style="width:4em;"></label>
+    <input type="text" name="comment" placeholder="комментарий (опционально)">
+    <button type="submit">Подтвердить (verified)</button>
+  </form>
+
+  <form method="post" action="/mappings/review/{{ m.id }}/reject" style="display:inline-block;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <select name="new_status">
+      <option value="ambiguous">ambiguous</option>
+      <option value="incorrect">incorrect</option>
+      <option value="probable">probable</option>
+    </select>
+    <input type="text" name="comment" placeholder="комментарий (опционально)">
+    <button type="submit">Отклонить</button>
+  </form>
+</div>
+{% endfor %}
+{% endblock %}

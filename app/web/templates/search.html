@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Поиск — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Поиск задач</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <form class="filters" method="get" action="/search">
+    <div class="field">
+      <label>Запрос (текст или точный Pyrus ID)</label>
+      <input type="text" name="q" value="{{ query_params.get('q', '') }}" style="min-width:220px">
+    </div>
+    <div class="field">
+      <label>Источник</label>
+      <select name="source_id">
+        <option value="">все</option>
+        {% for s in sources %}<option value="{{ s.id }}" {{ 'selected' if query_params.get('source_id')|string == s.id|string else '' }}>{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>Изменена с</label><input type="date" name="modified_from" value="{{ query_params.get('modified_from', '') }}"></div>
+    <div class="field"><label>Изменена по</label><input type="date" name="modified_to" value="{{ query_params.get('modified_to', '') }}"></div>
+    <div class="field">
+      <label>Тип обращения</label>
+      <select name="request_type">
+        <option value="">все</option>
+        {% for v in ["incident","service_request","change","consultation","approval","complaint","problem","other","unknown"] %}
+        <option value="{{ v }}" {{ 'selected' if query_params.get('request_type') == v else '' }}>{{ v }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Приоритет</label>
+      <select name="priority">
+        <option value="">все</option>
+        {% for v in ["critical","high","normal","low","unknown"] %}
+        <option value="{{ v }}" {{ 'selected' if query_params.get('priority') == v else '' }}>{{ v }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Статус</label>
+      <select name="status">
+        <option value="">все</option>
+        {% for v in ["new","in_progress","waiting_requester","waiting_internal","waiting_external","resolved","closed","cancelled","unknown"] %}
+        <option value="{{ v }}" {{ 'selected' if query_params.get('status') == v else '' }}>{{ v }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>Наличие анализа</label>
+      <select name="has_analysis">
+        <option value="">любое</option>
+        <option value="true" {{ 'selected' if query_params.get('has_analysis') == 'true' else '' }}>есть</option>
+        <option value="false" {{ 'selected' if query_params.get('has_analysis') == 'false' else '' }}>нет</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Достаточность данных</label>
+      <select name="data_sufficient">
+        <option value="">любая</option>
+        <option value="true" {{ 'selected' if query_params.get('data_sufficient') == 'true' else '' }}>достаточно</option>
+        <option value="false" {{ 'selected' if query_params.get('data_sufficient') == 'false' else '' }}>недостаточно</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Сортировка</label>
+      <select name="sort">
+        {% for v, label in [("relevance","релевантность"),("newest","сначала новые"),("oldest","сначала старые"),("priority","приоритет"),("confidence","уверенность")] %}
+        <option value="{{ v }}" {{ 'selected' if (query_params.get('sort') or 'relevance') == v else '' }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="primary">Искать</button>
+  </form>
+</div>
+
+<div class="coverage-banner">
+  По выбранному фильтру найдено {{ page.coverage.matched }} задач. ИИ-анализ имеется для {{ page.coverage.analyzed }}. Покрытие: {{ page.coverage.percent }}%.
+</div>
+
+<div class="card">
+  <p class="muted">Найдено результатов: {{ page.total }}</p>
+  <table>
+    <tr><th>ID</th><th>Заголовок / фрагмент</th><th>Источник</th><th>Изменена</th><th>Тип</th><th>Приоритет</th><th>Статус</th><th>Уверенность</th><th>Анализ</th></tr>
+    {% for item in page.items %}
+    <tr>
+      <td><a href="/tasks/{{ item.pyrus_task_id }}">{{ item.pyrus_task_id }}</a></td>
+      <td>
+        {% if item.snippet_html %}{{ item.snippet_html }}{% else %}<span class="muted">—</span>{% endif %}
+      </td>
+      <td>{{ item.source_name or '—' }}</td>
+      <td>{{ item.last_modified_date | fmt_dt }}</td>
+      <td>{{ item.request_type or '—' }}</td>
+      <td>{{ item.priority or '—' }}</td>
+      <td>{{ item.status or '—' }}</td>
+      <td>{{ item.confidence | fmt_pct if item.confidence is not none else '—' }}</td>
+      <td>
+        {% if item.has_analysis %}
+          <span class="badge {{ 'warn' if item.analysis_is_stale else 'ok' }}">{{ 'устарел' if item.analysis_is_stale else 'есть' }}</span>
+        {% elif item.analysis_job_status %}
+          <span class="badge danger">{{ item.analysis_job_status }}</span>
+        {% else %}
+          <span class="badge muted">нет</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" class="muted">Ничего не найдено.</td></tr>
+    {% endfor %}
+  </table>
+  <div class="pagination">
+    {% if page.offset > 0 %}
+    <a href="?{{ merge_query(query_params, offset=([page.offset - page.limit, 0] | max)) }}">← Назад</a>
+    {% endif %}
+    <span class="muted">{{ page.offset + 1 }}–{{ page.offset + page.items|length }} из {{ page.total }}</span>
+    {% if page.has_more %}
+    <a href="?{{ merge_query(query_params, offset=page.offset + page.limit) }}">Вперёд →</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Задачи — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Все задачи</h2>{% endblock %}
+{% block content %}
+<p class="muted">Простой список всех синхронизированных задач. Для фильтров и полнотекстового поиска — <a href="/search">страница «Поиск»</a>.</p>
+<div class="card">
+  <p class="muted">Всего: {{ page.total }}</p>
+  <table>
+    <tr><th>ID</th><th>Заголовок</th><th>Источник</th><th>Изменена</th><th>Статус</th><th>Приоритет</th><th>Анализ</th></tr>
+    {% for item in page.items %}
+    <tr>
+      <td><a href="/tasks/{{ item.pyrus_task_id }}">{{ item.pyrus_task_id }}</a></td>
+      <td>{{ (item.title or '—')[:120] }}</td>
+      <td>{{ item.source_name or '—' }}</td>
+      <td>{{ item.last_modified_date | fmt_dt }}</td>
+      <td>{{ item.status or '—' }}</td>
+      <td>{{ item.priority or '—' }}</td>
+      <td>{{ 'есть' if item.has_analysis else 'нет' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">Задач не найдено.</td></tr>
+    {% endfor %}
+  </table>
+  <div class="pagination">
+    {% if page.offset > 0 %}<a href="/tasks?offset={{ [page.offset - page.limit, 0] | max }}&limit={{ page.limit }}">← Назад</a>{% endif %}
+    <span class="muted">{{ page.offset + 1 }}–{{ page.offset + page.items|length }} из {{ page.total }}</span>
+    {% if page.has_more %}<a href="/tasks?offset={{ page.offset + page.limit }}&limit={{ page.limit }}">Вперёд →</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

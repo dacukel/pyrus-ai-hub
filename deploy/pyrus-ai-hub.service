@@ -1,0 +1,16 @@
+[Unit]
+Description=Pyrus AI Hub Compose stack
+Requires=docker.service
+After=docker.service network-online.target pyrus-ai-hub-xray.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/pyrus-ai-hub
+ExecStart=/usr/bin/docker compose --profile mcp_v2 up -d
+ExecStop=/usr/bin/docker compose --profile mcp_v2 stop
+RemainAfterExit=yes
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

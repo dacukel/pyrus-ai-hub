@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Источники — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Источники ({{ sources|length }})</h2>{% endblock %}
+{% block content %}
+<p class="muted">
+  Отображаются формы и другие источники, обнаруженные текущей технической учётной записью.
+  Источник становится доступным в ChatGPT только после отдельного решения по governance,
+  чувствительности и области доступа.
+</p>
+<div class="card">
+  <table>
+    <tr>
+      <th>ID</th><th>Название</th><th>Тип</th><th>Включён</th><th>Видим в чате</th><th>Доступен в v2</th>
+      <th>Writeback</th><th>Governance</th><th>Sensitivity</th><th>Safe storage</th>
+      <th>Field mapping</th><th>Комментарии</th><th>Задач локально</th><th>Последняя синхронизация</th>
+    </tr>
+    {% for s in sources %}
+    <tr>
+      <td>{{ s.id }}</td>
+      <td>{{ s.name }}</td>
+      <td>{{ s.source_type.value }}</td>
+      <td>
+        <form method="post" action="/sources/{{ s.id }}/toggle">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="field" value="enabled">
+          <input type="hidden" name="value" value="{{ 'false' if s.enabled else 'true' }}">
+          <button type="submit" class="{{ 'primary' if not s.enabled else '' }}">{{ 'да — отключить' if s.enabled else 'нет — включить' }}</button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/sources/{{ s.id }}/toggle">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="field" value="chat_visible">
+          <input type="hidden" name="value" value="{{ 'false' if s.chat_visible else 'true' }}">
+          <button type="submit" class="{{ 'primary' if not s.chat_visible else '' }}">{{ 'да — скрыть' if s.chat_visible else 'нет — открыть' }}</button>
+        </form>
+        {% if s.chat_visible and s.sensitivity.value in ('restricted', 'highly_restricted') %}
+        <div style="color:#b00;font-size:0.85rem;">⚠ {{ s.sensitivity.value }} видим в v1</div>
+        {% endif %}
+      </td>
+      <td>
+        {% set v2_available = s.enabled and s.governance_status.value in ('approved_active', 'approved_low_activity') %}
+        {% if v2_available %}<span style="color:#080">да</span>
+        {% elif s.governance_status.value in ('pending_review', 'pending_business_review') %}<span class="muted">нет — pending_review</span>
+        {% else %}<span class="muted">нет — {{ s.governance_status.value }}</span>{% endif %}
+      </td>
+      <td>{{ 'да' if s.writeback_allowed else 'нет' }}</td>
+      <td>{{ s.governance_status.value }}</td>
+      <td>{{ s.sensitivity.value }}</td>
+      <td>
+        {% set enc = encrypted_counts.get(s.id, 0) %}
+        {% set plain = plaintext_sensitive_counts.get(s.id, 0) %}
+        {% if enc == 0 and plain == 0 %}—
+        {% elif plain > 0 %}<span style="color:#b00">plaintext: {{ plain }}</span>
+        {% else %}encrypted: {{ enc }}{% endif %}
+      </td>
+      <td>{{ field_mapping_counts.get(s.id, 0) }}</td>
+      <td>{{ 'да' if s.include_comments else 'нет' }}</td>
+      <td>{{ task_counts.get(s.id, 0) }}</td>
+      <td>
+        {% set run = last_sync_by_source.get(s.id) %}
+        {% if run %}
+          <a href="/syncs/{{ run.id }}">{{ run.finished_at | fmt_dt }} ({{ run.status.value }})</a>
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<p class="muted">Включение источника не запускает синхронизацию автоматически — синхронизация запускается отдельно (CLI/API).</p>
+<p class="muted">
+  <strong>«Видим в чате»</strong> и <strong>«Доступен в v2»</strong> — это РАЗНЫЕ, независимые механизмы:
+  legacy-совместимый режим использует <code>chat_visible</code> — единственный
+  переключатель ниже, без ролей и без governance-проверки. v2 («Pyrus AI Hub v2 — Business Control», 25
+  инструментов) использует <code>AuthorizationContext</code> — доступ считается ТОЛЬКО из <code>enabled=true</code>
+  + <code>governance_status</code> approved_active/approved_low_activity + явные права роли/приглашения
+  (<a href="/access/users">Пользователи и доступ</a>). Включение синхронизации (<code>enabled</code>) само по
+  себе НЕ означает доступ в ChatGPT ни в v1, ни в v2 — только видимость v1. <code>pending_review</code> и
+  <code>excluded_*</code> источники никогда не попадают в v2 автоматически; <code>highly_restricted</code>
+  требует отдельного решения владельца даже после approved_active.
+</p>
+{% endblock %}

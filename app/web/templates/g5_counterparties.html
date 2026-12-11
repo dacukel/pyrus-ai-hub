@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Контрагенты — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Контрагенты</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <table>
+    <tr><th>exact</th><th>probable</th><th>ambiguous</th><th>conflict</th><th>unmatched</th></tr>
+    <tr>
+      <td>{{ summary.exact_count }}</td>
+      <td>{{ summary.probable_count }}</td>
+      <td>{{ summary.ambiguous_count }}</td>
+      <td>{{ summary.conflict_count }}</td>
+      <td>{{ summary.unmatched_count }}</td>
+    </tr>
+  </table>
+  <p><a href="/counterparties/review">Проверить конфликты и неоднозначные →</a></p>
+</div>
+
+<div class="card">
+  <form method="get" action="/counterparties">
+    <label>Статус:
+      <select name="match_status" onchange="this.form.submit()">
+        <option value="">все</option>
+        {% for s in ('exact','probable','ambiguous','conflict','unmatched') %}
+        <option value="{{ s }}" {{ 'selected' if s == match_status else '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>Название</th><th>ИНН</th><th>КПП</th><th>Статус</th><th>Наблюдений</th><th>Lineage</th></tr>
+    {% for c in items %}
+    <tr>
+      <td>{{ c.raw_name }}</td>
+      <td>{{ c.inn or '—' }}</td>
+      <td>{{ c.kpp or '—' }}</td>
+      <td>{{ c.match_status }}</td>
+      <td>{{ c.occurrences }}</td>
+      <td><a href="/lineage/counterparty/{{ c.id }}">→</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

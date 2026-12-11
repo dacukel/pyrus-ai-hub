@@ -1,0 +1,9 @@
+# Tenant-specific allowlists are generated after Pyrus discovery.
+#
+# Run:
+#   docker compose run --rm api python -m app.cli generate-field-allowlist --all
+#
+# Review the generated file before enabling AI analysis. Keeping this file
+# empty by default prevents a new installation from sending arbitrary fields
+# to an external model.
+{}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Проверка контрагентов — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Проверка конфликтов и неоднозначных контрагентов</h2>{% endblock %}
+{% block content %}
+<p class="muted">conflict — объективное противоречие ИНН+КПП+ОГРН (раздел G5C/3). ambiguous — совпадение только по названию, без ИНН. Расхождение одного лишь написания названия под тем же ИНН+КПП — это НЕ conflict, а вариант написания (alias, показан ниже под каждой записью).</p>
+
+{% if not conflicts %}
+<p class="muted">Нет записей, требующих проверки.</p>
+{% endif %}
+
+{% for c in conflicts %}
+<div class="card">
+  <h3>{{ c.raw_name }} — <span style="color:{{ 'crimson' if c.match_status == 'conflict' else 'orange' }};">{{ c.match_status }}</span></h3>
+  <p>ИНН: {{ c.inn or '—' }} | КПП: {{ c.kpp or '—' }} | наблюдений: {{ c.occurrences }}</p>
+
+  {% set aliases = aliases_by_cp.get(c.id, []) %}
+  {% if aliases %}
+  <table>
+    <tr><th>Вариант написания</th><th>Нормализовано</th><th>Раз встречено</th></tr>
+    {% for a in aliases %}
+    <tr><td>{{ a.source_name }}</td><td>{{ a.normalized_name }}</td><td>{{ a.occurrences }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  <form method="post" action="/counterparties/review/{{ c.id }}/resolve">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Решение:
+      <select name="resolution">
+        <option value="exact">exact (подтвердить)</option>
+        <option value="probable">probable</option>
+        <option value="ambiguous">ambiguous</option>
+        <option value="conflict">conflict (оставить/пометить конфликтом)</option>
+      </select>
+    </label>
+    <input type="text" name="comment" placeholder="комментарий (опционально)">
+    <button type="submit">Сохранить решение</button>
+  </form>
+  <p><a href="/lineage/counterparty/{{ c.id }}">Показать lineage →</a></p>
+</div>
+{% endfor %}
+{% endblock %}

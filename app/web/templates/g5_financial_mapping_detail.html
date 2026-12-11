@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Mapping — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Финансовый table mapping #{{ mapping.id if mapping else '?' }}</h2>{% endblock %}
+{% block content %}
+{% if not mapping %}
+<p class="muted">Mapping не найден.</p>
+{% else %}
+<div class="card">
+  <table>
+    <tr><th>Signature</th><td>{{ mapping.table_signature }}</td></tr>
+    <tr><th>Источник</th><td>{{ mapping.source_id or '—' }}</td></tr>
+    <tr><th>Таблиц в группе</th><td>{{ mapping.table_count }}</td></tr>
+    <tr><th>Статус</th><td>{{ mapping.review_status }}</td></tr>
+    <tr><th>Версия</th><td>{{ mapping.mapping_version }}</td></tr>
+    <tr><th>Проверил</th><td>{{ mapping.reviewed_by or '—' }} {{ mapping.reviewed_at | fmt_dt if mapping.reviewed_at else '' }}</td></tr>
+    <tr><th>Комментарий</th><td>{{ mapping.review_comment or '—' }}</td></tr>
+    <tr><th>Колонка суммы</th><td>{{ mapping.amount_column if mapping.amount_column is not none else '—' }}</td></tr>
+    <tr><th>Колонка валюты</th><td>{{ mapping.currency_column if mapping.currency_column is not none else '—' }}</td></tr>
+    <tr><th>Колонка контрагента</th><td>{{ mapping.counterparty_column if mapping.counterparty_column is not none else '—' }}</td></tr>
+    <tr><th>Колонка юр.лица</th><td>{{ mapping.legal_entity_column if mapping.legal_entity_column is not none else '—' }}</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Заголовки (evidence)</h3>
+  {% set headers = mapping.evidence.get('headers', []) if mapping.evidence else [] %}
+  <table><tr>{% for h in headers %}<th>[{{ loop.index0 }}] {{ h }}</th>{% endfor %}</tr></table>
+</div>
+
+<div class="card">
+  <form method="post" action="/financial-mappings/{{ mapping.id }}/review">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Новый статус:
+      <select name="status">
+        <option value="verified">verified</option>
+        <option value="probable">probable</option>
+        <option value="ambiguous">ambiguous</option>
+        <option value="not_applicable">not_applicable</option>
+        <option value="rejected">rejected</option>
+      </select>
+    </label><br>
+    <label>Колонка суммы: <input type="number" name="amount_column" min="0"></label>
+    <label>Валюта: <input type="number" name="currency_column" min="0"></label><br>
+    <input type="text" name="comment" placeholder="комментарий">
+    <button type="submit">Обновить</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

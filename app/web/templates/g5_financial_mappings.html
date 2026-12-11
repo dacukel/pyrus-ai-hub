@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Финансовые mappings — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Маппинги финансовых таблиц</h2>{% endblock %}
+{% block content %}
+<p class="muted">Каждая строка — группа похожих таблиц (table_signature). Только verified допускается для подтверждённых финансовых итогов. Значения ячеек не показываются — только заголовки и структура.</p>
+
+<div class="card">
+  <form method="get" action="/financial-mappings">
+    <label>Статус:
+      <select name="status" onchange="this.form.submit()">
+        <option value="">все</option>
+        {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if s == status else '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+  <form method="post" action="/financial-mappings/audit" style="margin-top:0.5em;">
+    <button type="submit">Перезапустить read-only аудит document_tables</button>
+  </form>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>ID</th><th>Signature</th><th>Источник</th><th>Таблиц</th><th>Статус</th><th></th></tr>
+    {% for m in mappings %}
+    <tr>
+      <td>{{ m.id }}</td>
+      <td>{{ m.table_signature }}</td>
+      <td>{{ m.source_id or '—' }}</td>
+      <td>{{ m.table_count }}</td>
+      <td>{{ m.review_status }}</td>
+      <td><a href="/financial-mappings/{{ m.id }}">детали →</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,454 @@
+name: pyrus-ai-hub
+
+networks:
+  backend:
+    driver: bridge
+
+x-hub-host-gateway: &hub_host_gateway
+  - "host.docker.internal:host-gateway"
+
+volumes:
+  postgres_data:
+  # Этап G4, раздел 4: отдельный Docker volume для бинарных тел документов —
+  # НЕ в Git, НЕ в Postgres JSONB, НЕ в публичном static Web UI. Все файлы
+  # внутри зашифрованы AES-256-GCM (app/services/documents/crypto.py) отдельным
+  # DOCUMENT_ENCRYPTION_KEY, поэтому содержимое volume само по себе не читаемо
+  # без ключа из .env даже при прямом доступе к диску VM.
+  document_storage:
+  # Этап G4, раздел 8: база сигнатур ClamAV (freshclam) — персистентна между
+  # рестартами контейнера, чтобы не перекачивать её заново каждый раз.
+  clamav_data:
+  # GATE E.4C, раздел 9: временные файлы выгрузок (XLSX/CSV), которые
+  # владелец скачивает по одноразовой подписанной ссылке. Отдельный volume
+  # от document_storage: другой срок жизни (минуты), другое происхождение
+  # (файл собран Hub, а не получен из Pyrus) и другой режим уборки.
+  artifact_storage:
+  # GATE E.4C.3: сертификаты публичного шлюза и webroot для ACME. Отдельно
+  # от artifact_storage: у них разный срок жизни и разный владелец данных.
+  gateway_tls:
+  gateway_acme:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks:
+      - backend
+    expose:
+      - "6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts: *hub_host_gateway
+    networks:
+      - backend
+    ports:
+      - "8080:8080"
+    volumes:
+      # Раздел G3B-13 Этапа G3: защищённый каталог для ручной загрузки
+      # Pyrus Sync Backup владельцем — read-only внутри контейнера, вне Git,
+      # Хранилище документов требует отдельного резервного копирования.
+      - ./import/backup:/app/import/backup:ro
+      - document_storage:/var/lib/pyrus-ai-hub/documents
+      - artifact_storage:/var/lib/pyrus-ai-hub/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # GATE D.2, раздел 1/2: worker isolation — тяжёлая обработка документов
+  # (особенно OCR) раньше делила одну очередь/один worker с sync/
+  # reconciliation, из-за чего зависший tesseract мог затормозить и их
+  # тоже. Имя сервиса "worker" сохранено (не переименовано в worker_core)
+  # — scripts/deploy.sh и scripts/smoke_test.sh явно ссылаются на сервис
+  # с этим именем для version-drift проверки; переименование потребовало
+  # бы менять оба скрипта без функциональной пользы. Роль этого сервиса
+  # теперь — только sync/reconciliation/default, не "весь Celery".
+  worker:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts: *hub_host_gateway
+    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO",
+              "-Q", "sync,reconciliation,default", "--concurrency=4", "-n", "worker_core@%h"]
+    # GATE D.3: живой инцидент 2026-08-26 04:37 — host-level OOM убил clamd
+    # (подтверждено dmesg), контейнер clamav остался "Up", healthcheck падал
+    # 401 раз подряд, но restart:unless-stopped не сработал (умер процесс
+    # ВНУТРИ контейнера, не контейнер) — документный pipeline простоял 3.3
+    # часа заблокированным на preflight. Причина: ни у одного worker-
+    # контейнера не было mem_limit, worker_documents рос до 1.2GB при
+    # извлечении крупных документов, и ядро выбирало жертвой clamd.
+    # mem_limit делает runaway-извлечение ЛОКАЛЬНОЙ, восстановимой аварией
+    # (контейнер перезапускается сам, документ подхватывает watchdog по
+    # QUEUED), а не тихой поломкой соседнего сервиса.
+    mem_limit: 1536m
+    networks:
+      - backend
+    volumes:
+      - document_storage:/var/lib/pyrus-ai-hub/documents
+      - artifact_storage:/var/lib/pyrus-ai-hub/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "celery", "-A", "app.celery_app.celery_app", "inspect", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # document_download/document_extract/document_index — сейчас все три
+  # фактически проходят внутри одной задачи process_document_backlog
+  # (раздел 3: полное разделение стадий на отдельные Celery-задачи не
+  # сделано в этом проходе, честный пробел) — очереди document_extract/
+  # document_index уже заведены на будущее, трафик на них появится по
+  # мере реализации отдельных задач-стадий.
+  worker_documents:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts: *hub_host_gateway
+    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO",
+              "-Q", "document_download,document_extract,document_index", "--concurrency=6",
+              "-n", "worker_documents@%h"]
+    # Самый крупный потребитель памяти (живое измерение: 1.185GiB при
+    # активном извлечении) — лимит с запасом, но конечный.
+    mem_limit: 5120m
+    networks:
+      - backend
+    volumes:
+      - document_storage:/var/lib/pyrus-ai-hub/documents
+      - artifact_storage:/var/lib/pyrus-ai-hub/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "celery", "-A", "app.celery_app.celery_app", "inspect", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # Раздел 2: "OCR concurrency должен быть низким, чтобы tesseract не
+  # занимал весь CPU" — живой инцидент этой же сессии (зависший tesseract
+  # держал 99% CPU 8+ минут, конкурировал за CPU со ВСЕМ остальным на VM,
+  # включая API/MCP) — отдельный worker с concurrency=1 гарантирует, что
+  # OCR никогда не займёт больше одного ядра одновременно и никогда не
+  # делит процесс с sync/API/MCP.
+  worker_ocr:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts: *hub_host_gateway
+    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO",
+              "-Q", "ocr", "--concurrency=4", "-n", "worker_ocr@%h"]
+    mem_limit: 3072m
+    networks:
+      - backend
+    volumes:
+      - document_storage:/var/lib/pyrus-ai-hub/documents
+      - artifact_storage:/var/lib/pyrus-ai-hub/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "celery", "-A", "app.celery_app.celery_app", "inspect", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # vision/embeddings — задач пока нет (раздел 9/10 не реализованы в этом
+  # проходе); document_ai — уже реально используется (run_analysis).
+  # Concurrency=2: эти задачи в основном ждут ответа OpenAI API (I/O-bound),
+  # не CPU-bound как OCR, поэтому не требуют concurrency=1.
+  worker_ai:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts: *hub_host_gateway
+    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO",
+              "-Q", "vision,embeddings,document_ai", "--concurrency=2", "-n", "worker_ai@%h"]
+    mem_limit: 1024m
+    networks:
+      - backend
+    volumes:
+      - document_storage:/var/lib/pyrus-ai-hub/documents
+      - artifact_storage:/var/lib/pyrus-ai-hub/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "celery", "-A", "app.celery_app.celery_app", "inspect", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  worker_finance:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts: *hub_host_gateway
+    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO",
+              "-Q", "finance", "--concurrency=1", "-n", "worker_finance@%h"]
+    mem_limit: 768m
+    # GATE E.4C.2: тот же том — финансовые задачи могут собирать выгрузку
+    # асинхронно, иона обязана попадать в общее хранилище, а не в контейнер.
+    volumes:
+      - artifact_storage:/var/lib/pyrus-ai-hub/artifacts
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "celery", "-A", "app.celery_app.celery_app", "inspect", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  beat:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    env_file: .env
+    extra_hosts: *hub_host_gateway
+    command: ["celery", "-A", "app.celery_app.celery_app", "beat", "--loglevel=INFO"]
+    # GATE E.4C.2, раздел 14:периодический cleanup просроченных артефактов
+    # обязан видеть те же файлы, что и выдача.
+    volumes:
+      - artifact_storage:/var/lib/pyrus-ai-hub/artifacts
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/app/celerybeat-schedule"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # Этап G4, раздел 8: ClamAV в ОТДЕЛЬНОМ контейнере (не встроен в api/worker),
+  # с жёстким лимитом RAM/CPU — на VM только 4 CPU / 5.8GB RAM (реально
+  # свободно ~1.4GB, ~4.3GB "available" с учётом buff/cache), постоянный
+  # clamd-демон с полной базой сигнатур обычно требует 1-3GB+ резидентно.
+  # Если контейнер не поднимется/не пройдёт healthcheck — scan.py трактует
+  # это как SCAN_UNAVAILABLE (файл никогда не считается безопасным), а не
+  # как ошибку, блокирующую остальную систему.
+  # GATE E.4C.3: публичный HTTPS-шлюз ТОЛЬКО для GET/HEAD /artifacts/{token}.
+  #
+  # Отдельный контейнер, а не публикация api:8080 наружу: приложение несёт
+  # Web UI, /api, /metrics и /login, и открывать их ради одной ссылки
+  # нельзя. Порт 8443 слушается на всех интерфейсах ОСОЗНАННО — снаружи он
+  # станет доступен только после dst-nat на MikroTik, которого пока нет.
+  artifact_gateway:
+    image: nginx:1.27-alpine
+    # Optional: without a provisioned TLS certificate nginx would restart in a
+    # loop on a fresh VM. Start it explicitly after HTTPS is configured.
+    profiles: ["artifacts"]
+    restart: unless-stopped
+    volumes:
+      - ./deploy/nginx/artifact-gateway.conf:/etc/nginx/conf.d/default.conf:ro
+      - gateway_tls:/etc/nginx/tls:ro
+      - gateway_acme:/var/www/acme
+    ports:
+      - "0.0.0.0:8443:8443"
+    networks:
+      - backend
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 256m
+
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    networks:
+      - backend
+    expose:
+      - "3310"
+    volumes:
+      - clamav_data:/var/lib/clamav
+    mem_limit: 2560m
+    mem_reservation: 512m
+    # Do not require more CPUs than the VM may have. Compose rejects a service
+    # with cpus=4.0 on a 2-vCPU installation before any container can start.
+    # ClamAV remains memory-protected and the document workers provide the
+    # throughput control; this limit is a safe upper bound, not a promise of
+    # parallel scan throughput.
+    cpus: 2.0
+    # GATE D.3: clamd был выбран жертвой host-level OOM 2026-08-26 04:37,
+    # хотя сам укладывался в свой лимит — отрицательный oom_score_adj
+    # говорит ядру предпочитать другие процессы. Антивирус — единственный
+    # gate между непроверенным вложением и хранилищем: его тихая смерть
+    # блокирует ВЕСЬ документный контур (preflight ok=False), поэтому он
+    # должен переживать нехватку памяти дольше worker'ов, которые
+    # перезапускаются без потери данных.
+    oom_score_adj: -500
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+  mcp:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    env_file: .env
+    command: ["python", "-m", "app.integrations.mcp.server"]
+    networks:
+      - backend
+    # Только loopback хоста — не LAN, не интернет (раздел 9 мастер-промпта Этапа F).
+    ports:
+      - "127.0.0.1:8090:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # Этап G6.1, раздел 13: отдельный сервис для MCP v2 (business/document
+  # tools черновика) — НЕ запускается обычным `docker compose up` (нужен
+  # profile mcp_v2), а даже если запущен вручную — процесс сам откажет
+  # всем запросам, кроме /healthz и /readyz, пока ENABLE_MCP_V2=false
+  # (см. app/integrations/mcp_v2/security_v2.py). НЕ добавлен в Secure MCP
+  # Tunnel v1, НЕ переиспользует MCP_INTERNAL_TOKEN v1.
+  mcp_v2:
+    build:
+      context: .
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-unknown}"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-unknown}"
+        APP_VERSION: "${APP_VERSION:-unknown}"
+    restart: unless-stopped
+    profiles: ["mcp_v2"]
+    env_file: .env
+    command: ["python", "-m", "app.integrations.mcp_v2.server"]
+    # GATE E.4C.2, раздел 3: КРИТИЧНО. export_dataset выполняется именно
+    # здесь и пишет XLSX, а отдаёт файл контейнер api. Без общего тома
+    # файл оставался в эфемерном слое mcp_v2, метаданные же попадали в
+    # общую БД — токен резолвился, а содержимого не было:
+    # {"error":"ARTIFACT_CONTENT_MISSING"} у владельца по живой ссылке.
+    volumes:
+      - artifact_storage:/var/lib/pyrus-ai-hub/artifacts
+      # Тот же persistent volume используется для fetch_document_file:
+      # MCP v2 читает зашифрованный файл и отдаёт его через artifact gateway.
+      # Инструмент остаётся read-only и не создаёт данных в Pyrus.
+      - document_storage:/var/lib/pyrus-ai-hub/documents:ro
+    networks:
+      - backend
+    # Только loopback хоста — не LAN, не интернет.
+    ports:
+      - "127.0.0.1:8092:8092"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8092/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

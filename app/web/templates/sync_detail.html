@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Запуск синхронизации #{{ run.id }}{% endblock %}
+{% block heading %}<h2>Запуск синхронизации #{{ run.id }}</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <table>
+    <tr><th>Источник</th><td>{{ source.name if source else run.source_id }}</td></tr>
+    <tr><th>Тип</th><td>{{ run.sync_type.value }}</td></tr>
+    <tr><th>Статус</th><td>{{ run.status.value }}</td></tr>
+    <tr><th>Полнота</th><td>{{ run.completeness.value }}</td></tr>
+    <tr><th>Окно</th><td>{{ run.window_start | fmt_dt }} — {{ run.window_end | fmt_dt }}</td></tr>
+    <tr><th>Checkpoint (cursor_last_id)</th><td>{{ run.cursor_last_id or '—' }}</td></tr>
+    <tr><th>page_size</th><td>{{ run.page_size }}</td></tr>
+    <tr><th>include_archived</th><td>{{ run.include_archived }}</td></tr>
+    <tr><th>max_tasks</th><td>{{ run.max_tasks or '—' }}</td></tr>
+    <tr><th>Получено</th><td>{{ run.received_count }}</td></tr>
+    <tr><th>Создано</th><td>{{ run.created_count }}</td></tr>
+    <tr><th>Обновлено</th><td>{{ run.updated_count }}</td></tr>
+    <tr><th>Пропущено</th><td>{{ run.skipped_count }}</td></tr>
+    <tr><th>Ошибок</th><td>{{ run.error_count }}</td></tr>
+    <tr><th>Начат</th><td>{{ run.started_at | fmt_dt }}</td></tr>
+    <tr><th>Завершён</th><td>{{ run.finished_at | fmt_dt }}</td></tr>
+    {% if run.error %}<tr><th>Ошибка</th><td>{{ run.error }}</td></tr>{% endif %}
+  </table>
+</div>
+<p><a href="/syncs">← Все запуски</a></p>
+{% endblock %}

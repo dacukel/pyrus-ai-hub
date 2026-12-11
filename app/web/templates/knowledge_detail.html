@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }} — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>{{ article.title }}</h2>{% endblock %}
+{% block content %}
+<div class="card grid">
+  <div class="stat"><div class="value">{{ section.title if section else '—' }}</div><div class="label">Раздел</div></div>
+  <div class="stat"><div class="value">{{ article.sync_status }}</div><div class="label">Статус синхронизации</div></div>
+  <div class="stat"><div class="value">{{ 'да' if article.document_chat_visible else 'нет' }}</div><div class="label">Видима в ChatGPT</div></div>
+  <div class="stat"><div class="value">{{ article.pyrus_version or '—' }}</div><div class="label">Версия Pyrus</div></div>
+</div>
+<div class="card">
+  <pre class="evidence">{{ article.body_markdown or '(нет содержимого)' }}</pre>
+</div>
+{% endblock %}

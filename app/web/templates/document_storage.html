@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Хранилище документов — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Хранилище документов</h2>{% endblock %}
+{% block content %}
+{% if not report.ok %}
+<div class="flash error">
+  Pre-flight заблокирован: {{ report.blockers | join('; ') }}
+</div>
+{% endif %}
+<div class="card grid">
+  <div class="stat"><div class="value">{{ report.disk_free_gb }} GB</div><div class="label">Свободно на диске (мин. {{ report.disk_min_required_gb }} GB)</div></div>
+  <div class="stat"><div class="value">{{ report.disk_total_gb }} GB</div><div class="label">Всего на диске</div></div>
+  <div class="stat"><div class="value">{{ report.storage_used_gb }} / {{ report.storage_quota_gb }} GB</div><div class="label">Хранилище документов / квота</div></div>
+  <div class="stat"><div class="value">{{ report.quarantine_used_gb }} / {{ report.quarantine_quota_gb }} GB</div><div class="label">Карантин / квота</div></div>
+  <div class="stat"><div class="value">{{ 'да' if report.clamav_available else 'нет' }}</div><div class="label">ClamAV доступен</div></div>
+  <div class="stat"><div class="value">{{ 'да' if report.document_encryption_key_configured else 'нет' }}</div><div class="label">Ключ шифрования настроен</div></div>
+  <div class="stat"><div class="value">{{ report.stalled_sync_runs }}</div><div class="label">Зависших sync runs</div></div>
+</div>
+<div class="card">
+  <h3>По статусу загрузки</h3>
+  <table>
+    <tr><th>Статус</th><th>Количество</th></tr>
+    {% for status, count in report.documents_by_status.items() %}
+    <tr><td>{{ status }}</td><td>{{ count }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+<div class="card">
+  <h3>По статусу сканирования</h3>
+  <table>
+    <tr><th>Статус</th><th>Количество</th></tr>
+    {% for status, count in report.documents_by_scan_status.items() %}
+    <tr><td>{{ status }}</td><td>{{ count }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

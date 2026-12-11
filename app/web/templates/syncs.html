@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Синхронизации — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Запуски синхронизации</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <table>
+    <tr><th>ID</th><th>Источник</th><th>Тип</th><th>Статус</th><th>Полнота</th><th>Получено</th><th>Создано</th><th>Обновлено</th><th>Ошибок</th><th>Начат</th><th>Завершён</th></tr>
+    {% for run in runs %}
+    <tr>
+      <td><a href="/syncs/{{ run.id }}">{{ run.id }}</a></td>
+      <td>{{ sources.get(run.source_id, run.source_id) }}</td>
+      <td>{{ run.sync_type.value }}</td>
+      <td>
+        <span class="badge {{ 'ok' if run.status.value == 'success' else ('danger' if run.status.value == 'failed' else 'muted') }}">{{ run.status.value }}</span>
+      </td>
+      <td>{{ run.completeness.value }}</td>
+      <td>{{ run.received_count }}</td>
+      <td>{{ run.created_count }}</td>
+      <td>{{ run.updated_count }}</td>
+      <td>{{ run.error_count }}</td>
+      <td>{{ run.started_at | fmt_dt }}</td>
+      <td>{{ run.finished_at | fmt_dt }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

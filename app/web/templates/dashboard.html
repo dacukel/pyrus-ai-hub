@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Главная — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Главная</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <h3>Состояние сервисов</h3>
+  <div class="grid">
+    {% for svc in services %}
+    <div>
+      <span class="badge {{ 'ok' if svc.status == 'ok' else ('danger' if svc.status == 'error' else 'muted') }}">
+        {{ svc.name }}: {{ 'OK' if svc.status == 'ok' else ('ОШИБКА' if svc.status == 'error' else 'неизвестно') }}
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h3>Работа с данными через ChatGPT</h3>
+  <p>
+    Подключение:
+    <span class="badge {{ 'ok' if chatgpt_integration.configured else 'warn' }}">
+      {{ 'настроено' if chatgpt_integration.configured else 'не настроено' }}
+    </span>
+  </p>
+  <p>В ChatGPT можно спросить:</p>
+  <ul>
+    <li>Какие задачи требуют внимания?</li>
+    <li>Какие проблемы повторяются?</li>
+    <li>Что изменилось за месяц?</li>
+  </ul>
+  <p><a href="/settings">Открыть инструкцию и статус подключения →</a></p>
+</div>
+
+<div class="card">
+  <h3>Источники и задачи</h3>
+  <div class="grid">
+    <div class="stat"><div class="value">{{ sources_total }}</div><div class="label">всего источников</div></div>
+    <div class="stat"><div class="value">{{ sources_enabled }}</div><div class="label">включённых источников</div></div>
+    <div class="stat"><div class="value">{{ tasks_total }}</div><div class="label">всего задач</div></div>
+    <div class="stat"><div class="value">{{ tasks_active }}</div><div class="label">активных задач</div></div>
+    <div class="stat"><div class="value">{{ tasks_archived }}</div><div class="label">архивных задач</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>ИИ-анализ</h3>
+  <div class="coverage-banner">
+    Проанализировано {{ summary.analyzed_tasks }} из {{ summary.total_tasks }} задач — покрытие {{ summary.coverage_percent }}%.
+    <a href="/analytics">Подробная аналитика →</a>
+  </div>
+  <div class="grid">
+    <div class="stat"><div class="value">{{ summary.analyzed_tasks }}</div><div class="label">успешных анализов</div></div>
+    <div class="stat"><div class="value">{{ summary.validation_failed }}</div><div class="label">validation_failed</div></div>
+    <div class="stat"><div class="value">{{ summary.stale }}</div><div class="label">устаревших (stale)</div></div>
+    <div class="stat"><div class="value">{{ summary.not_analyzed }}</div><div class="label">не проанализировано</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Синхронизация</h3>
+  <table>
+    <tr><th>Событие</th><th>Источник</th><th>Завершено</th><th>Статус</th></tr>
+    <tr>
+      <td>Последний успешный historical sync</td>
+      <td>{{ last_historical_sync.source_id if last_historical_sync else '—' }}</td>
+      <td>{{ last_historical_sync.finished_at | fmt_dt if last_historical_sync else '—' }}</td>
+      <td>{{ last_historical_sync.status.value if last_historical_sync else '—' }}</td>
+    </tr>
+    <tr>
+      <td>Последний успешный incremental sync</td>
+      <td>{{ last_incremental_sync.source_id if last_incremental_sync else '—' }}</td>
+      <td>{{ last_incremental_sync.finished_at | fmt_dt if last_incremental_sync else '—' }}</td>
+      <td>{{ last_incremental_sync.status.value if last_incremental_sync else '—' }}</td>
+    </tr>
+    <tr>
+      <td>Последняя ошибка sync</td>
+      <td>{{ last_error_run.source_id if last_error_run else '—' }}</td>
+      <td>{{ last_error_run.finished_at | fmt_dt if last_error_run else '—' }}</td>
+      <td class="muted">{{ (last_error_run.error or '')[:150] if last_error_run else '—' }}</td>
+    </tr>
+  </table>
+  <p><a href="/syncs">Все запуски синхронизации →</a></p>
+</div>
+{% endblock %}

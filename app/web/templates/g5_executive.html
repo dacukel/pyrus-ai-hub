@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Executive — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Управленческая сводка</h2>{% endblock %}
+{% block content %}
+<p class="muted">{{ overview.coverage_note }}. Обновлено: {{ overview.calculated_at | fmt_dt }}.</p>
+
+<div class="card">
+  <table>
+    <tr><th>Открыто</th><th>Просрочено</th><th>Создано за период</th><th>Закрыто за период</th></tr>
+    <tr>
+      <td>{{ overview.open_count }}</td>
+      <td>{{ overview.overdue_count }}</td>
+      <td>{{ overview.created_in_period }}</td>
+      <td>{{ overview.closed_in_period }}</td>
+    </tr>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Подключённые процессы ({{ overview.connected_processes | length }})</h3>
+  <p>{{ overview.connected_processes | join(', ') }}</p>
+  {% if overview.processes_without_data %}
+  <h3>Процессы без данных</h3>
+  <p class="muted">{{ overview.processes_without_data | join(', ') }}</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Наибольший backlog</h3>
+  <table>
+    <tr><th>Процесс</th><th>Открыто</th><th>Просрочено</th><th>Backlog</th></tr>
+    {% for p in overview.top_backlog_processes %}
+    <tr><td>{{ p.domain }}</td><td>{{ p.open_count }}</td><td>{{ p.overdue_count }}</td><td>{{ p.backlog }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Низкое качество данных</h3>
+  <table>
+    <tr><th>Процесс</th><th>Средний quality score</th></tr>
+    {% for p in overview.low_quality_processes %}
+    <tr><td>{{ p.domain }}</td><td>{{ '%.1f' | format(p.avg_quality_score) if p.avg_quality_score is not none else '—' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Финансы по валютам</h3>
+  <table>
+    <tr><th>Валюта</th><th>Кол-во фактов</th><th>Сумма</th><th>Некорректных</th></tr>
+    {% for f in overview.financial_by_currency %}
+    <tr>
+      <td>{{ f.currency or 'не подтверждена' }}</td>
+      <td>{{ f.fact_count }}</td>
+      <td>{{ f.total_amount }}</td>
+      <td>{{ f.invalid_count }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted">Фактов с конфликтующим контрагентом: {{ overview.financial_facts_with_counterparty_conflict }} — требуют проверки на <a href="/counterparties/review">/counterparties/review</a> перед включением в подтверждённые итоги.</p>
+</div>
+
+<div class="card">
+  <h3>Ограничения картины</h3>
+  <ul>
+    {% for l in overview.limitations %}
+    <li>{{ l }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+.env
+.env.*
+!.env.example
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+.coverage
+htmlcov/
+
+*.log
+
+*.pem
+*.key
+
+backups/
+exports/
+tmp/
+
+.vscode/
+.idea/
+
+.DS_Store
+Thumbs.db
+
+# Рабочие каталоги проверок гейтов: скрипты разбора, промежуточный JSON и
+# выгруженные книги. В историю им не место — там оказываются и данные
+# платежей из файлов владельца, и артефакты по мегабайту.
+_e4d1c1/
+_e2/
+
+_e3/
+
+_a/
+
+_b/
+
+# Runtime and operator state (never commit production data)
+_live/
+scratch_*.sh
+import/backup/
+celerybeat-schedule*
+*.dump
+*.sql.gz
+deploy/*.env
+!deploy/*.env.example

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}ИИ-анализ — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Задачи анализа (job)</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <form class="filters" method="get">
+    <div class="field">
+      <label>Статус</label>
+      <select name="status">
+        <option value="">все</option>
+        {% for st in ["pending","running","succeeded","failed","retryable","blocked_by_redaction","validation_failed","stale"] %}
+        <option value="{{ st }}" {{ 'selected' if status_filter == st else '' }}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit">Применить</button>
+  </form>
+</div>
+<div class="card">
+  <table>
+    <tr><th>Job ID</th><th>Задача</th><th>Статус</th><th>Эскалация</th><th>Retry</th><th>Ошибка</th><th>Обновлён</th></tr>
+    {% for job in jobs %}
+    {% set task = tasks.get(job.task_id) %}
+    <tr>
+      <td>{{ job.id }}</td>
+      <td>{% if task %}<a href="/tasks/{{ task.pyrus_task_id }}">{{ task.pyrus_task_id }}</a>{% else %}—{% endif %}</td>
+      <td><span class="badge {{ 'ok' if job.status.value == 'succeeded' else ('danger' if job.status.value in ['failed','validation_failed','blocked_by_redaction'] else 'muted') }}">{{ job.status.value }}</span></td>
+      <td>{{ 'да' if job.escalated else 'нет' }}</td>
+      <td>{{ job.retry_count }}</td>
+      <td class="muted">{{ (job.error or '')[:120] }}</td>
+      <td>{{ job.updated_at | fmt_dt }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<p class="muted">Здесь не показывается сырой prompt и полный сырой response модели — только статус выполнения (см. раздел AD).</p>
+{% endblock %}

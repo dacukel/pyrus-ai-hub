@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Настройки — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Настройки</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <h3>Работа с данными через ChatGPT</h3>
+  <table>
+    <tr><th>MCP server</th><td><span class="badge {{ 'ok' if chatgpt_integration.mcp_server.status == 'ok' else 'danger' }}">{{ 'работает' if chatgpt_integration.mcp_server.status == 'ok' else 'недоступен' }}</span></td></tr>
+    <tr><th>Tunnel</th><td class="muted">статус проверяется на сервере (systemctl status pyrus-ai-mcp-tunnel) — не отображается в Web UI</td></tr>
+    <tr><th>ChatGPT app</th><td class="muted">публикация подтверждается вручную владельцем workspace — см. docs/CHATGPT_USAGE_RU.md</td></tr>
+    <tr><th>Approved sources visible in ChatGPT</th><td>{{ chatgpt_integration.visible_source_count }} <span class="badge {{ 'ok' if chatgpt_integration.visible_source_count else 'muted' }}">{{ 'есть' if chatgpt_integration.visible_source_count else 'нет' }}</span></td></tr>
+    <tr><th>Last successful MCP request</th><td>{{ chatgpt_integration.last_mcp_request_at | fmt_dt if chatgpt_integration.last_mcp_request_at else 'ещё не было' }}</td></tr>
+  </table>
+  <p><a href="/sources">Управление chat_visible по источникам →</a></p>
+  <p class="muted">MCP_INTERNAL_TOKEN: {{ 'настроен' if mcp_internal_token_configured else 'НЕ настроен' }} (значение не показывается).</p>
+</div>
+<div class="card">
+  <h3>Окружение</h3>
+  <table>
+    <tr><th>APP_ENV</th><td>{{ app_env }}</td></tr>
+    <tr><th>Cookie Secure</th><td>{{ session_cookie_secure }}</td></tr>
+    <tr><th>READ_ONLY_MODE (Pyrus)</th><td>{{ read_only_mode }}</td></tr>
+  </table>
+</div>
+<div class="card">
+  <h3>Флаги функциональности</h3>
+  <table>
+    <tr><th>Writeback</th><td>{{ 'включено' if enable_writeback else 'выключено' }}</td></tr>
+    <tr><th>Batch API</th><td>{{ 'включено' if enable_batch else 'выключено' }}</td></tr>
+    <tr><th>Embeddings</th><td>{{ 'включено' if enable_embeddings else 'выключено' }}</td></tr>
+    <tr><th>GPT Action</th><td>{{ 'включено' if enable_gpt_action else 'выключено' }}</td></tr>
+    <tr><th>MCP</th><td>{{ 'включено' if enable_mcp else 'выключено' }}</td></tr>
+    <tr><th>Webhook</th><td>{{ 'включено' if enable_webhook else 'выключено' }}</td></tr>
+    <tr><th>Integration API key</th><td>{{ 'настроен' if integration_api_key_configured else 'НЕ настроен' }}</td></tr>
+  </table>
+  <p class="muted">Изменение флагов производится только через .env на сервере — не через веб-интерфейс.</p>
+</div>
+<div class="card">
+  <h3>Сброс пароля администратора</h3>
+  <p>Пароль администратора нельзя сбросить из веб-интерфейса. На сервере выполните:</p>
+  <pre class="evidence">python -m app.cli reset-admin-password --username &lt;логин&gt;</pre>
+  <p class="muted">Пароль вводится интерактивно (скрыто), не передаётся аргументом командной строки и не сохраняется в логах.</p>
+</div>
+{% endblock %}

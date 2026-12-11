@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Политики доступа к документам — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Политики доступа к документам</h2>{% endblock %}
+{% block content %}
+<div class="coverage-banner">
+  Назначение политики документу выполняется отдельно (не на этой странице) — по умолчанию у всех документов access_policy=NULL, они не появляются в черновике MCP v2.
+</div>
+<div class="card">
+  <table>
+    <tr><th>Имя</th><th>Описание</th><th>Роли</th><th>Мин. чувствительность</th><th>Назначено документам</th></tr>
+    {% for p in policies %}
+    <tr>
+      <td>{{ p.name }}</td>
+      <td>{{ p.description }}</td>
+      <td>{{ p.roles | join(', ') }}</td>
+      <td>{{ p.min_sensitivity.value }}</td>
+      <td>{{ assigned_counts.get(p.name, 0) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

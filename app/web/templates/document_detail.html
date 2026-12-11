@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Документ {{ document.id }} — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Документ #{{ document.id }}</h2>{% endblock %}
+{% block content %}
+<div class="coverage-banner">
+  Показаны метаданные и безопасные извлечённые текстовые фрагменты.
+  {% if current_user.is_admin and document.download_status.value in ['clean', 'ready'] and document.storage_key %}
+  Расшифровка бинарного содержимого — только по явному запросу: <a href="/documents/{{ document.id }}/download">скачать (audited, только администратор)</a>.
+  {% else %}
+  Расшифровка бинарного содержимого доступна только администратору и только для CLEAN/READY документов.
+  {% endif %}
+</div>
+<div class="card grid">
+  <div class="stat"><div class="value">{{ document.mime_type_declared or '—' }}</div><div class="label">MIME (заявлено)</div></div>
+  <div class="stat"><div class="value">{{ document.sensitivity.value }}</div><div class="label">Чувствительность</div></div>
+  <div class="stat"><div class="value">{{ document.download_status.value }}</div><div class="label">Статус</div></div>
+  <div class="stat"><div class="value">{{ document.scan_status.value }}</div><div class="label">Скан</div></div>
+  <div class="stat"><div class="value">{{ document.extraction_status.value }}</div><div class="label">Извлечение</div></div>
+  <div class="stat"><div class="value">{{ document.access_policy or 'не назначена' }}</div><div class="label">Политика доступа</div></div>
+  <div class="stat"><div class="value">{{ document.size_bytes or '—' }}</div><div class="label">Размер, байт</div></div>
+  <div class="stat"><div class="value">{{ 'да' if document.mime_mismatch else 'нет' }}</div><div class="label">MIME mismatch</div></div>
+</div>
+<div class="card">
+  <p><b>Источник:</b> {{ source.name if source else '—' }}</p>
+  <p><b>Task ID (внутренний):</b> {{ document.task_id or '—' }}</p>
+  <p><b>SHA-256:</b> {{ document.sha256 or '—' }}</p>
+  {% if document.error %}<p><b>Последняя ошибка:</b> {{ document.error }}</p>{% endif %}
+</div>
+{% if tables %}
+<div class="card">
+  <h3>Таблицы ({{ tables | length }})</h3>
+  <table>
+    <tr><th>ID</th><th>Лист</th><th>Строк</th><th>Столбцов</th><th>Скрыт</th></tr>
+    {% for t in tables %}
+    <tr><td>{{ t.id }}</td><td>{{ t.sheet_name or '—' }}</td><td>{{ t.row_count }}</td><td>{{ t.column_count }}</td><td>{{ 'да' if t.hidden else 'нет' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% if fragments %}
+<div class="card">
+  <h3>Фрагменты (первые {{ fragments | length }})</h3>
+  {% for f in fragments %}
+  <div class="card">
+    <p class="muted">{{ f.fragment_type.value }} #{{ f.sequence }}{% if f.page %} · страница {{ f.page }}{% endif %}{% if f.sheet %} · лист {{ f.sheet }}{% endif %}</p>
+    <pre class="evidence">{{ (f.text or '')[:500] }}</pre>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

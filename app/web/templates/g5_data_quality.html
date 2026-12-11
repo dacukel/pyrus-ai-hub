@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Качество данных — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Качество данных</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <table>
+    <tr><th>Всего задач</th><th>Средний score</th><th>high</th><th>medium</th><th>low</th></tr>
+    <tr>
+      <td>{{ overview.total }}</td>
+      <td>{{ '%.1f' | format(overview.avg_score) if overview.avg_score is not none else '—' }}</td>
+      <td>{{ overview.high_count }}</td>
+      <td>{{ overview.medium_count }}</td>
+      <td>{{ overview.low_count }}</td>
+    </tr>
+  </table>
+</div>
+<div class="card">
+  <p>Задач с предупреждением о свежести: {{ overview.freshness_warning_count }}</p>
+  <p>Задач с конфликтом (юр.лицо/контрагент): {{ overview.conflict_count }}</p>
+</div>
+{% endblock %}

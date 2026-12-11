@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Приглашение — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Приглашение #{{ invite.id if invite else '?' }}</h2>{% endblock %}
+{% block content %}
+{% if not invite %}
+<p class="muted">Приглашение не найдено.</p>
+{% else %}
+<div class="card">
+  <table>
+    <tr><th>Email</th><td>{{ invite.expected_email }}</td></tr>
+    <tr><th>Тип</th><td>{{ 'внутренний' if invite.user_type == 'internal' else 'внешний' }}</td></tr>
+    <tr><th>Provider</th><td>{{ invite.expected_provider }}</td></tr>
+    <tr><th>Роль</th><td>{{ invite.assigned_role }}</td></tr>
+    <tr><th>Статус</th><td>{{ invite.status }}</td></tr>
+    <tr><th>Разрешённые домены</th><td>{{ invite.allowed_domains or '— (deny all)' }}</td></tr>
+    <tr><th>Разрешённые источники</th><td>{{ invite.allowed_sources or '— (deny all)' }}</td></tr>
+    <tr><th>Разрешённые tools</th><td>{{ invite.allowed_tools or '— (deny all)' }}</td></tr>
+    <tr><th>Уровень документов</th><td>{{ invite.document_access_level }}</td></tr>
+    <tr><th>Уровень финансов</th><td>{{ invite.financial_access_level }}</td></tr>
+    <tr><th>Истекает</th><td>{{ invite.expires_at | fmt_dt if invite.expires_at else 'без срока' }}</td></tr>
+    <tr><th>Создал</th><td>{{ invite.created_by or '—' }}</td></tr>
+    <tr><th>Создано</th><td>{{ invite.created_at | fmt_dt if invite.created_at else '—' }}</td></tr>
+    <tr><th>Принято identity_id</th><td>{{ invite.accepted_identity_id or '—' }}</td></tr>
+    <tr><th>Принято когда</th><td>{{ invite.accepted_at | fmt_dt if invite.accepted_at else '—' }}</td></tr>
+    <tr><th>Отозвано когда</th><td>{{ invite.revoked_at | fmt_dt if invite.revoked_at else '—' }}</td></tr>
+  </table>
+</div>
+
+{% if invite.status in ('pending', 'active') %}
+<div class="card">
+  <form method="post" action="/access/invites/{{ invite.id }}/revoke" onsubmit="return confirm('Отозвать приглашение? Действие необратимо.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Отозвать приглашение</button>
+  </form>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

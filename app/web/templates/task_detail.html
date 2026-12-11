@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Задача {{ task.pyrus_task_id }} — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Задача {{ task.pyrus_task_id }}</h2>{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h3>Основное</h3>
+  <table>
+    <tr><th>Pyrus ID</th><td>{{ task.pyrus_task_id }}</td></tr>
+    <tr><th>Форма (form_id)</th><td>{{ task.form_id }}</td></tr>
+    <tr><th>Создана</th><td>{{ task.create_date | fmt_dt }}</td></tr>
+    <tr><th>Изменена</th><td>{{ task.last_modified_date | fmt_dt }}</td></tr>
+    <tr><th>Этап (current_step)</th><td>{{ task.current_step }}</td></tr>
+    <tr><th>Архивная</th><td>{{ 'да' if task.is_archived else 'нет' }}</td></tr>
+    <tr><th>Полнота (completeness)</th><td>{{ 'учтена, недоступна/удалена' if task.is_deleted_or_inaccessible else 'полная' }}</td></tr>
+    <tr><th>Ссылка на оригинал в Pyrus</th>
+      <td>{% if pyrus_url %}<a href="{{ pyrus_url }}" target="_blank" rel="noopener">Открыть в Pyrus</a>{% else %}<span class="muted">не настроено</span>{% endif %}</td>
+    </tr>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Поля Pyrus</h3>
+  {% if not allowlist_configured %}
+  <p class="muted">Для этой формы не настроен field allowlist — анализ невозможен, поля показаны только для справки (внутренний просмотр).</p>
+  {% endif %}
+  <table>
+    <tr><th>ID</th><th>Название</th><th>Значение</th><th>В анализе</th></tr>
+    {% for f in raw_fields %}
+    <tr id="{{ f.name | anchor_id }}">
+      <td>{{ f.id }}</td>
+      <td>{{ f.name }}</td>
+      <td>{{ f.value }}</td>
+      <td>{{ 'да' if f.id in allowlisted_ids else 'нет' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted">Значения полей здесь показаны как хранятся локально (не redacted) — доступно только авторизованному администратору. В OpenAI и во внешний API уходит только allowlisted+redacted содержимое.</p>
+</div>
+
+<div class="card">
+  <h3>Комментарии и события</h3>
+  <table>
+    <tr><th>Дата</th><th>Тип</th><th>Текст / данные</th></tr>
+    {% for c in comments %}
+    <tr id="{{ c.pyrus_comment_id | anchor_id }}">
+      <td>{{ c.create_date | fmt_dt }}</td>
+      <td>{{ c.event_type }}</td>
+      <td>{{ c.text_redacted or c.author_ref }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>ИИ-анализ</h3>
+  {% if current_result %}
+  {% set data = current_result.result_json %}
+  {% if is_stale %}<p class="badge warn">Результат устарел — задача изменена после анализа</p>{% endif %}
+  <table>
+    <tr><th>Summary</th><td>{{ data.summary }}</td></tr>
+    <tr><th>Тип обращения</th><td>{{ data.request_type }}</td></tr>
+    <tr><th>Категория</th><td>{{ data.category or '—' }}</td></tr>
+    <tr><th>Приоритет</th><td>{{ data.priority }}</td></tr>
+    <tr><th>Статус</th><td>{{ data.status }}</td></tr>
+    <tr><th>Проблема</th><td>{{ data.problem_statement or '—' }}</td></tr>
+    <tr><th>Результат</th><td>{{ data.result or '—' }}</td></tr>
+    <tr><th>Причина</th><td>{{ data.root_cause or '—' }}</td></tr>
+    <tr><th>Блокеры</th><td>{{ data.blockers | join(', ') if data.blockers else '—' }}</td></tr>
+    <tr><th>Следующие шаги</th><td>{{ data.next_actions | join(', ') if data.next_actions else '—' }}</td></tr>
+    <tr><th>Риск-флаги</th><td>{{ data.risk_flags | join(', ') if data.risk_flags else '—' }}</td></tr>
+    <tr><th>Данные достаточны</th><td>{{ data.data_quality.sufficient }}</td></tr>
+    <tr><th>Уверенность</th><td>{{ current_result.confidence | fmt_pct }}</td></tr>
+    <tr><th>Модель</th><td>{{ current_result.model }}</td></tr>
+    <tr><th>Токены</th><td>{{ current_result.input_tokens }} вход / {{ current_result.output_tokens }} выход</td></tr>
+    <tr><th>Оценочная стоимость</th><td>${{ '%.4f' % current_result.estimated_cost_usd if current_result.estimated_cost_usd else '—' }}</td></tr>
+    <tr><th>Версия схемы</th><td>{{ current_result.schema_version }}</td></tr>
+  </table>
+
+  <h4>Evidence</h4>
+  {% for ev in data.evidence %}
+  <pre class="evidence"><a href="#{{ ev.source_id | anchor_id }}">[{{ ev.source_type }}#{{ ev.source_id }}]</a>{% if ev.field_name %} {{ ev.field_name }}{% endif %} — {{ ev.reason }}
+{{ ev.excerpt }}</pre>
+  {% else %}
+  <p class="muted">Evidence не заполнено.</p>
+  {% endfor %}
+  {% else %}
+  <p class="muted">Результата анализа нет.</p>
+  {% endif %}
+
+  <h4>Все job этой задачи</h4>
+  <table>
+    <tr><th>Job ID</th><th>Статус</th><th>Эскалация</th><th>Ошибка</th><th>Обновлён</th></tr>
+    {% for job in jobs %}
+    <tr>
+      <td>{{ job.id }}</td>
+      <td>{{ job.status.value }}</td>
+      <td>{{ 'да' if job.escalated else 'нет' }}</td>
+      <td class="muted">{{ (job.error or '')[:150] }}</td>
+      <td>{{ job.updated_at | fmt_dt }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if other_results %}
+<div class="card">
+  <h3>Устаревшие версии результата</h3>
+  <table>
+    <tr><th>ID</th><th>Модель</th><th>Уверенность</th><th>Создан</th></tr>
+    {% for r in other_results %}
+    <tr><td>{{ r.id }}</td><td>{{ r.model }}</td><td>{{ r.confidence | fmt_pct if r.confidence is not none else '—' }}</td><td>{{ r.created_at | fmt_dt }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<p><a href="/search">← Назад к поиску</a></p>
+{% endblock %}

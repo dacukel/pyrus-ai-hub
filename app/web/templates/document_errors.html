@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Ошибки документов — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Документы с ошибками</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <table>
+    <tr><th>ID</th><th>Источник</th><th>Статус</th><th>Извлечение</th><th>Ошибка</th></tr>
+    {% for doc in documents %}
+    <tr>
+      <td><a href="/documents/{{ doc.id }}">{{ doc.id }}</a></td>
+      <td>{{ sources.get(doc.source_id, '—') }}</td>
+      <td><span class="badge {{ 'danger' if doc.download_status.value == 'failed' else 'muted' }}">{{ doc.download_status.value }}</span></td>
+      <td>{{ doc.extraction_status.value }}</td>
+      <td>{{ doc.error }}</td>
+    </tr>
+    {% endfor %}
+    {% if not documents %}
+    <tr><td colspan="5" class="muted">Ошибок нет</td></tr>
+    {% endif %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Пользователи и доступ — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Пользователи и доступ ({{ rows|length }})</h2>{% endblock %}
+{% block content %}
+<p>
+  <a href="/access/invites/new"><button class="primary">+ Выдать доступ</button></a>
+  <a href="/access/invites" style="margin-left:12px">Список приглашений</a>
+  <a href="/access/owners" style="margin-left:12px">Владельцы</a>
+</p>
+<p class="muted">
+  ChatGPT — интерфейс для владельца и приглашённых пользователей. Web UI (эта панель) — административная
+  панель, доступна только пользователям с логином/паролем в этой системе (не то же самое, что доступ
+  из ChatGPT). Pyrus остаётся источником данных, Hub — read-only, writeback выключен.
+</p>
+<div class="card" style="overflow-x:auto">
+  <table>
+    <tr>
+      <th>Email</th><th>Тип</th><th>Provider</th><th>Роль</th><th>Статус</th>
+      <th>Первый вход</th><th>Последний вход</th><th>Истекает</th>
+      <th>Доменов</th><th>Источников</th><th>Инструментов</th><th>Финансы</th><th>Документы</th>
+      <th>Действия</th>
+    </tr>
+    {% for row in rows %}
+    {% set i = row.identity %}
+    {% set inv = row.invite %}
+    <tr>
+      <td>{{ i.email }}</td>
+      <td>{{ 'внутренний' if row.user_type == 'internal' else ('внешний' if row.user_type == 'external' else '—') }}</td>
+      <td>{{ i.provider }}</td>
+      <td>{{ row.role or '—' }}</td>
+      <td>
+        {% if row.access_status == 'owner' %}<span class="badge">owner</span>
+        {% elif row.access_status == 'active' %}<span style="color:#080">active</span>
+        {% elif row.access_status == 'expired' %}<span style="color:#a60">expired</span>
+        {% elif row.access_status == 'disabled' %}<span style="color:#b00">disabled</span>
+        {% else %}<span class="muted">no_access</span>{% endif %}
+      </td>
+      <td>{{ i.first_login_at | fmt_dt }}</td>
+      <td>{{ i.last_login_at | fmt_dt }}</td>
+      <td>{{ inv.expires_at | fmt_dt if inv and inv.expires_at else ('без срока' if inv else '—') }}</td>
+      <td>{{ row.domain_count if row.domain_count is not none else '—' }}</td>
+      <td>{{ row.source_count if row.source_count is not none else '—' }}</td>
+      <td>{{ row.tool_count if row.tool_count is not none else '—' }}</td>
+      <td>{{ inv.financial_access_level if inv else '—' }}</td>
+      <td>{{ inv.document_access_level if inv else '—' }}</td>
+      <td>
+        {% if inv %}<a href="/access/invites/{{ inv.id }}">права</a>{% endif %}
+        {% if row.access_status not in ('owner', 'disabled') %}
+        <form method="post" action="/access/users/{{ i.id }}/disable" style="display:inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="danger" style="font-size:0.8rem">отключить</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<p class="muted">
+  Токены/секреты Auth0/cookies здесь не показаны и не хранятся в этой таблице. Personal ChatGPT-подключение
+  для внешних пользователей ещё требует отдельного живого acceptance-теста — статус «active» здесь означает
+  «доступ выдан и не истёк», не «подтверждено реальным подключением в ChatGPT».
+</p>
+{% endblock %}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Подключение Pyrus AI Hub к ChatGPT</title>
+  <desc id="desc">Пять шагов: сервер, HTTPS или Secure MCP Tunnel, Plugins, Add custom MCP server, проверка и публикация.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f8faff"/><stop offset="1" stop-color="#eef2ff"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#1e293b" flood-opacity=".12"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="420" rx="28" fill="url(#bg)"/>
+  <text x="60" y="55" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#0f172a">Подключение Hub к ChatGPT: пять шагов</text>
+  <g font-family="Arial,sans-serif" filter="url(#shadow)">
+    <g transform="translate(55 120)"><rect width="190" height="175" rx="18" fill="#fff"/><circle cx="35" cy="35" r="23" fill="#4f46e5"/><text x="35" y="43" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">1</text><text x="28" y="85" font-size="19" font-weight="700" fill="#111827">Сервер</text><text x="28" y="116" font-size="15" fill="#475569">Pyrus AI Hub</text><text x="28" y="140" font-size="15" fill="#475569">работает read-only</text></g>
+    <g transform="translate(275 120)"><rect width="190" height="175" rx="18" fill="#fff"/><circle cx="35" cy="35" r="23" fill="#7c3aed"/><text x="35" y="43" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">2</text><text x="28" y="85" font-size="19" font-weight="700" fill="#111827">Связь</text><text x="28" y="116" font-size="15" fill="#475569">HTTPS или Secure</text><text x="28" y="140" font-size="15" fill="#475569">MCP Tunnel</text></g>
+    <g transform="translate(495 120)"><rect width="190" height="175" rx="18" fill="#fff"/><circle cx="35" cy="35" r="23" fill="#0891b2"/><text x="35" y="43" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">3</text><text x="28" y="85" font-size="19" font-weight="700" fill="#111827">Plugins</text><text x="28" y="116" font-size="15" fill="#475569">Add custom</text><text x="28" y="140" font-size="15" fill="#475569">MCP server</text></g>
+    <g transform="translate(715 120)"><rect width="190" height="175" rx="18" fill="#fff"/><circle cx="35" cy="35" r="23" fill="#059669"/><text x="35" y="43" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">4</text><text x="28" y="85" font-size="19" font-weight="700" fill="#111827">Scan tools</text><text x="28" y="116" font-size="15" fill="#475569">проверить список</text><text x="28" y="140" font-size="15" fill="#475569">и права доступа</text></g>
+    <g transform="translate(935 120)"><rect width="210" height="175" rx="18" fill="#fff"/><circle cx="35" cy="35" r="23" fill="#ea580c"/><text x="35" y="43" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">5</text><text x="28" y="85" font-size="19" font-weight="700" fill="#111827">Test / publish</text><text x="28" y="116" font-size="15" fill="#475569">сначала тест, затем</text><text x="28" y="140" font-size="15" fill="#475569">публикация workspace</text></g>
+  </g>
+  <g stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"><path d="M245 207h25"/><path d="M465 207h25"/><path d="M685 207h25"/><path d="M905 207h25"/></g>
+  <text x="60" y="360" font-family="Arial,sans-serif" font-size="16" fill="#475569">ChatGPT подключается к удалённому MCP endpoint; мобильное приложение для custom MCP connection не используется.</text>
+</svg>

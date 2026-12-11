@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Новый доступ — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Выдать доступ пользователю</h2>{% endblock %}
+{% block content %}
+<p class="muted">
+  Владелец (owner) не выдаётся здесь — только через <code>python -m app.cli add-owner-email</code>
+  (см. <a href="/access/owners">Владельцы</a>). Пустой выбор домена/источника/инструмента = доступа нет
+  (default deny), а не «проверка не применяется».
+</p>
+{% if error %}<div class="card" style="border-color:#c00;"><strong>Ошибка:</strong> {{ error }}</div>{% endif %}
+
+<form method="post" action="/access/invites/new" id="access-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+<div class="card">
+  <h3>1. Пользователь</h3>
+  <p>
+    <label>Email (точное совпадение при входе через Google/Auth0):<br>
+      <input type="email" name="email" required style="width:320px" value="{{ form.get('email','') }}"></label>
+  </p>
+  <p>
+    <label><input type="radio" name="user_type" value="internal" {{ 'checked' if form.get('user_type')=='internal' }}> Внутренний — сотрудник, корпоративный email и workspace организации</label><br>
+    <label><input type="radio" name="user_type" value="external" {{ 'checked' if form.get('user_type','external')=='external' }}> Внешний — личный ChatGPT-аккаунт вне корпоративного workspace</label>
+  </p>
+  <p><label>Provider: <input type="text" name="provider" value="auth0" style="width:120px"></label></p>
+  <p>
+    <label>Роль:
+      <select name="role" id="role-select">
+        {% for r in roles %}
+        <option value="{{ r.name }}" {{ 'selected' if form.get('role')==r.name }}>{{ r.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <span class="muted" id="role-description"></span>
+  </p>
+</div>
+
+<div class="card">
+  <h3>2. Шаблон (необязательно)</h3>
+  <p class="muted">Применяет типовой набор доменов/инструментов — все чекбоксы ниже останутся редактируемыми до сохранения.</p>
+  <select id="preset-select">
+    <option value="">— выбрать шаблон —</option>
+    {% for p in presets %}
+    <option value="{{ p.key }}">{{ p.label }}</option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="card">
+  <h3>3. Направления (домены)</h3>
+  <button type="button" onclick="setAllDomains(true)">Выбрать все утверждённые</button>
+  <button type="button" onclick="setAllDomains(false)">Снять все</button>
+  <table style="margin-top:10px">
+    <tr><th></th><th>Домен</th><th>Источников (approved)</th><th>Pending</th><th>Задач</th></tr>
+    {% for d in domains %}
+    <tr>
+      <td><input type="checkbox" class="domain-cb" name="allowed_domains" value="{{ d.name }}" data-approved="{{ 'yes' if d.fully_governed else 'no' }}"
+        {{ 'checked' if d.name in form.get('allowed_domains', []) }}></td>
+      <td>{{ d.name }}</td>
+      <td>{{ d.approved_source_count }}</td>
+      <td>{% if d.pending_source_count %}<span style="color:#a60">{{ d.pending_source_count }}</span>{% else %}0{% endif %}</td>
+      <td>{{ d.task_count }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>4. Источники</h3>
+  <label><input type="checkbox" id="show-sensitive-sources" onchange="toggleSensitiveSources()"> показать pending/excluded/restricted источники</label>
+  <input type="text" id="source-search" placeholder="поиск по названию..." onkeyup="filterSources()" style="margin-left:12px;width:240px">
+  <table style="margin-top:10px" id="sources-table">
+    <tr><th></th><th>Источник</th><th>Домен</th><th>Governance</th><th>Sensitivity</th><th>Задач</th></tr>
+    {% for s in sources_pending %}
+    <tr class="source-row {{ 'sensitive-row' if s['is_sensitive_choice'] else '' }}" data-name="{{ s['name']|lower }}" style="{{ 'display:none' if s['is_sensitive_choice'] }}">
+      <td><input type="checkbox" class="source-cb" name="allowed_sources" value="{{ s['id'] }}"
+        {{ 'checked' if s['id']|string in form.get('allowed_sources', []) }}></td>
+      <td>{{ s['name'] }}</td>
+      <td>{{ s['business_domain'] or '—' }}</td>
+      <td>{{ s['governance_status'] }}</td>
+      <td>{% if s['sensitivity'] in ('restricted','highly_restricted') %}<span style="color:#b00">{{ s['sensitivity'] }}</span>{% else %}{{ s['sensitivity'] }}{% endif %}</td>
+      <td>{{ s['task_count'] }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p id="sensitive-warning" class="card" style="display:none;border-color:#b00;background:#fff5f5;margin-top:10px;">
+    ⚠ Выбраны источники вне approved_active/approved_low_activity (pending review, restricted или
+    highly_restricted). Подтвердите осознанный выбор:<br>
+    <label><input type="checkbox" name="confirm_sensitive" value="yes" {{ 'checked' if form.get('confirm_sensitive') }}> Подтверждаю выдачу доступа к непроверенным/чувствительным источникам</label>
+  </p>
+</div>
+
+<div class="card">
+  <h3>5. Инструменты MCP v2</h3>
+  <button type="button" onclick="setAllTools(true)">Все read-only</button>
+  <button type="button" onclick="setAllTools(false)">Снять все</button>
+  {% for group, tools in tool_groups.items() %}
+  <div style="margin-top:10px">
+    <strong>{{ group }}</strong>
+    {% for name, desc, sensitivity in tools %}
+    <p style="margin:4px 0 4px 16px">
+      <label><input type="checkbox" class="tool-cb" name="allowed_tools" value="{{ name }}"
+        {{ 'checked' if name in form.get('allowed_tools', []) }}>
+        {{ desc }} <span class="muted" style="font-size:0.8rem">({{ name }}{{ ', ' + sensitivity if sensitivity != 'internal' }})</span></label>
+    </p>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h3>6. Финансовый доступ</h3>
+  <p>
+    <label><input type="radio" name="financial_access_level" value="none" {{ 'checked' if form.get('financial_access_level','none')=='none' }}> Нет доступа</label><br>
+    <label><input type="radio" name="financial_access_level" value="role_gated" {{ 'checked' if form.get('financial_access_level')=='role_gated' }}> Задачи и суммы (role_gated — текущий уровень в коде)</label>
+  </p>
+  <p class="muted">Highly_restricted банковские реквизиты не выдаются автоматически ни на одном уровне — только через отдельное разрешение на конкретный документ.</p>
+</div>
+
+<div class="card">
+  <h3>7. Доступ к документам</h3>
+  <p>
+    <label><input type="radio" name="document_access_level" value="none" {{ 'checked' if form.get('document_access_level','none')=='none' }}> Нет доступа</label><br>
+    <label><input type="radio" name="document_access_level" value="policy_only" {{ 'checked' if form.get('document_access_level')=='policy_only' }}> Разрешённые документы (policy_only — только документы с явной access_policy)</label>
+  </p>
+</div>
+
+<div class="card">
+  <h3>8. Срок действия</h3>
+  <button type="button" onclick="setExpiry(7)">7 дней</button>
+  <button type="button" onclick="setExpiry(30)">30 дней</button>
+  <button type="button" onclick="setExpiry(90)">90 дней</button>
+  <button type="button" onclick="setExpiry(365)">1 год</button>
+  <button type="button" onclick="setExpiry(0)">Без срока (только internal)</button>
+  <p><input type="datetime-local" name="expires_at_local" id="expires-local" style="width:220px">
+    <input type="hidden" name="expires_at" id="expires-at" value="{{ form.get('expires_at','') }}"></p>
+  <p class="muted">Для внешнего пользователя срок обязателен.</p>
+</div>
+
+<div class="card">
+  <h3>9. Проверка эффективных прав</h3>
+  <button type="button" onclick="previewEffective()">Проверить эффективные права</button>
+  <pre id="effective-preview" class="muted" style="white-space:pre-wrap;margin-top:10px"></pre>
+</div>
+
+<button type="submit" class="primary">Создать доступ</button>
+</form>
+
+<script>
+const PRESETS = {{ presets_by_key|tojson }};
+const ROLE_DESCRIPTIONS = {{ role_descriptions|tojson }};
+
+document.getElementById('role-select').addEventListener('change', updateRoleDescription);
+function updateRoleDescription() {
+  const role = document.getElementById('role-select').value;
+  document.getElementById('role-description').textContent = ROLE_DESCRIPTIONS[role] || '';
+}
+updateRoleDescription();
+
+document.getElementById('preset-select').addEventListener('change', function() {
+  const preset = PRESETS[this.value];
+  if (!preset) return;
+  document.getElementById('role-select').value = preset.role;
+  updateRoleDescription();
+  document.querySelectorAll('input[name=financial_access_level]').forEach(r => r.checked = (r.value === preset.financial_access_level));
+  document.querySelectorAll('input[name=document_access_level]').forEach(r => r.checked = (r.value === preset.document_access_level));
+  if (preset.use_all_approved_domains) {
+    setAllDomains(true);
+  } else if (preset.domain_names) {
+    document.querySelectorAll('.domain-cb').forEach(cb => cb.checked = preset.domain_names.includes(cb.value));
+  }
+  document.querySelectorAll('.tool-cb').forEach(cb => cb.checked = preset.tools.includes(cb.value));
+});
+
+function setAllDomains(checked) {
+  document.querySelectorAll('.domain-cb').forEach(cb => { if (checked) { if (cb.dataset.approved === 'yes') cb.checked = true; } else { cb.checked = false; } });
+}
+function setAllTools(checked) {
+  document.querySelectorAll('.tool-cb').forEach(cb => cb.checked = checked);
+}
+function toggleSensitiveSources() {
+  const show = document.getElementById('show-sensitive-sources').checked;
+  document.querySelectorAll('.sensitive-row').forEach(row => row.style.display = show ? '' : 'none');
+}
+function filterSources() {
+  const q = document.getElementById('source-search').value.toLowerCase();
+  document.querySelectorAll('.source-row').forEach(row => {
+    const matches = row.dataset.name.includes(q);
+    const isSensitive = row.classList.contains('sensitive-row');
+    const showSensitive = document.getElementById('show-sensitive-sources').checked;
+    row.style.display = matches && (!isSensitive || showSensitive) ? '' : 'none';
+  });
+}
+document.querySelectorAll('.source-cb').forEach(cb => cb.addEventListener('change', updateSensitiveWarning));
+function updateSensitiveWarning() {
+  const anySensitiveChecked = Array.from(document.querySelectorAll('.source-cb')).some(cb => cb.checked && cb.closest('tr').classList.contains('sensitive-row'));
+  document.getElementById('sensitive-warning').style.display = anySensitiveChecked ? 'block' : 'none';
+}
+updateSensitiveWarning();
+
+function setExpiry(days) {
+  const input = document.getElementById('expires-local');
+  if (days === 0) { input.value = ''; document.getElementById('expires-at').value = ''; return; }
+  const d = new Date(Date.now() + days * 86400000);
+  input.value = d.toISOString().slice(0,16);
+  document.getElementById('expires-at').value = d.toISOString();
+}
+document.getElementById('expires-local').addEventListener('change', function() {
+  document.getElementById('expires-at').value = this.value ? new Date(this.value).toISOString() : '';
+});
+
+async function previewEffective() {
+  const form = document.getElementById('access-form');
+  const fd = new FormData(form);
+  const resp = await fetch('/access/invites/preview', {method: 'POST', body: fd});
+  const data = await resp.json();
+  document.getElementById('effective-preview').textContent = JSON.stringify(data, null, 2);
+}
+</script>
+{% endblock %}

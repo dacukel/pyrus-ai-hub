@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Волны документов — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Волны синхронизации документов</h2>{% endblock %}
+{% block content %}
+<div class="card">
+  <table>
+    <tr><th>ID</th><th>Волна</th><th>Статус</th><th>Обнаружено</th><th>Скачано</th><th>Clean</th><th>Infected</th><th>Failed</th><th>Начата</th><th>Завершена</th></tr>
+    {% for run in runs %}
+    <tr>
+      <td>{{ run.id }}</td>
+      <td>{{ run.wave_label }}</td>
+      <td><span class="badge {{ 'ok' if run.status == 'success' else ('danger' if run.status in ['failed','blocked_by_preflight'] else 'muted') }}">{{ run.status }}</span></td>
+      <td>{{ run.files_discovered }}</td>
+      <td>{{ run.files_downloaded }}</td>
+      <td>{{ run.files_clean }}</td>
+      <td>{{ run.files_infected }}</td>
+      <td>{{ run.files_failed }}</td>
+      <td>{{ run.started_at | fmt_dt }}</td>
+      <td>{{ run.finished_at | fmt_dt if run.finished_at else '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

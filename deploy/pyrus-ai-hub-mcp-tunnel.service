@@ -1,0 +1,23 @@
+[Unit]
+Description=Pyrus AI Hub Secure MCP Tunnel client
+Documentation=https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+After=network-online.target docker.service pyrus-ai-hub-xray.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pyrus-ai-hub-tunnel
+Group=pyrus-ai-hub-tunnel
+EnvironmentFile=/etc/pyrus-ai-hub/mcp-tunnel.env
+ExecStart=/usr/local/bin/tunnel-client run --log.level=info --log.format=struct-text
+WorkingDirectory=/var/lib/pyrus-ai-hub-tunnel
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/pyrus-ai-hub-tunnel
+
+[Install]
+WantedBy=multi-user.target

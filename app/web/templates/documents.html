@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Документы — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Документы</h2>{% endblock %}
+{% block content %}
+<div class="coverage-banner">
+  Только метаданные и безопасные извлечённые фрагменты. Расшифрованное содержимое файлов здесь не показывается.
+</div>
+<div class="card">
+  <div class="grid">
+    {% for status, count in status_counts.items() %}
+    <div class="stat"><div class="value">{{ count }}</div><div class="label">{{ status }}</div></div>
+    {% endfor %}
+  </div>
+</div>
+<div class="card">
+  <form class="filters" method="get">
+    <div class="field"><label>Статус</label>
+      <select name="status_filter">
+        <option value="">Все</option>
+        {% for s in status_counts.keys() %}
+        <option value="{{ s }}" {{ 'selected' if status_filter == s else '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>Чувствительность</label>
+      <select name="sensitivity_filter">
+        <option value="">Все</option>
+        {% for s in ["internal", "confidential", "restricted", "highly_restricted"] %}
+        <option value="{{ s }}" {{ 'selected' if sensitivity_filter == s else '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="primary" type="submit">Применить</button>
+  </form>
+</div>
+<div class="card">
+  <table>
+    <tr><th>ID</th><th>Источник</th><th>MIME</th><th>Чувствительность</th><th>Статус</th><th>Скан</th><th>Извлечение</th><th>Политика</th></tr>
+    {% for doc in documents %}
+    <tr>
+      <td><a href="/documents/{{ doc.id }}">{{ doc.id }}</a></td>
+      <td>{{ sources.get(doc.source_id, '—') }}</td>
+      <td>{{ doc.mime_type_declared or '—' }}</td>
+      <td><span class="badge {{ 'danger' if doc.sensitivity.value in ['restricted','highly_restricted'] else ('warn' if doc.sensitivity.value == 'confidential' else 'muted') }}">{{ doc.sensitivity.value }}</span></td>
+      <td><span class="badge {{ 'ok' if doc.download_status.value == 'ready' else ('danger' if doc.download_status.value in ['infected','failed'] else 'muted') }}">{{ doc.download_status.value }}</span></td>
+      <td>{{ doc.scan_status.value }}</td>
+      <td>{{ doc.extraction_status.value }}</td>
+      <td>{{ doc.access_policy or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

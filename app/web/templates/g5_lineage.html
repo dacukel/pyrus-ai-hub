@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Lineage — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Lineage: {{ entity_type }} #{{ entity_id }}</h2>{% endblock %}
+{% block content %}
+{% if error %}
+<p class="muted">{{ error }}</p>
+{% else %}
+<div class="card">
+  <p>Статус provenance: <strong>{{ lineage.provenance_status }}</strong></p>
+  {% if lineage.fact %}
+  <table>
+    {% for k, v in lineage.fact.items() %}
+    <tr><th>{{ k }}</th><td>{{ v }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+<div class="card">
+  <h3>Цепочка происхождения ({{ lineage.chain | length }})</h3>
+  <table>
+    <tr><th>Тип источника</th><th>Задача Pyrus</th><th>Источник</th><th>Поле</th><th>Документ</th></tr>
+    {% for c in lineage.chain %}
+    <tr>
+      <td>{{ c.source_type }}</td>
+      <td>{{ c.task_id or '—' }}</td>
+      <td>{{ c.source_name or '—' }}</td>
+      <td>{{ c.pyrus_field_id or '—' }}</td>
+      <td>{{ c.document_filename or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

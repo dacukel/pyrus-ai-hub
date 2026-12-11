@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Карантин документов — Pyrus AI Hub{% endblock %}
+{% block heading %}<h2>Карантин / заблокированные документы</h2>{% endblock %}
+{% block content %}
+<div class="coverage-banner">
+  QUARANTINED — сканирование ещё не подтвердило безопасность (например, ClamAV был временно недоступен). INFECTED/BLOCKED — файл никогда не считается безопасным и не участвует в поиске/извлечении.
+</div>
+<div class="card">
+  <table>
+    <tr><th>ID</th><th>Источник</th><th>Статус</th><th>Скан</th><th>Причина</th></tr>
+    {% for doc in documents %}
+    <tr>
+      <td><a href="/documents/{{ doc.id }}">{{ doc.id }}</a></td>
+      <td>{{ sources.get(doc.source_id, '—') }}</td>
+      <td><span class="badge {{ 'danger' if doc.download_status.value in ['infected','blocked'] else 'warn' }}">{{ doc.download_status.value }}</span></td>
+      <td>{{ doc.scan_status.value }}</td>
+      <td>{{ doc.error or '—' }}</td>
+    </tr>
+    {% endfor %}
+    {% if not documents %}
+    <tr><td colspan="5" class="muted">Карантин пуст</td></tr>
+    {% endif %}
+  </table>
+</div>
+{% endblock %}

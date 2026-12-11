@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Pyrus AI Hub{% endblock %}</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --text: #1c2430; --muted: #667085;
+    --border: #dfe3e8; --accent: #2b59c3; --accent-dark: #1e3f8f;
+    --ok: #16794f; --warn: #b7791f; --danger: #b42318;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+         background: var(--bg); color: var(--text); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .layout { display: flex; min-height: 100vh; }
+  nav.sidebar { width: 220px; flex-shrink: 0; background: var(--accent-dark); color: #fff; padding: 16px 0; }
+  nav.sidebar .brand { font-weight: 700; font-size: 1.1rem; padding: 0 18px 16px; }
+  nav.sidebar a { display: block; color: #dce4f7; padding: 10px 18px; font-size: 0.92rem; }
+  nav.sidebar a:hover, nav.sidebar a.active { background: rgba(255,255,255,0.12); text-decoration: none; color: #fff; }
+  main { flex: 1; padding: 22px 28px; max-width: 1200px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .topbar form { display: inline; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .stat { }
+  .stat .value { font-size: 1.6rem; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 0.85rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  table th, table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+  .badge.ok { background: #e3f5ec; color: var(--ok); }
+  .badge.warn { background: #fbf0dd; color: var(--warn); }
+  .badge.danger { background: #fbe7e4; color: var(--danger); }
+  .badge.muted { background: #eef0f2; color: var(--muted); }
+  form.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  form.filters .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--muted); }
+  input, select, textarea, button { font: inherit; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: var(--text); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-dark); }
+  button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .flash { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 0.9rem; }
+  .flash.error { background: #fbe7e4; color: var(--danger); }
+  .flash.ok { background: #e3f5ec; color: var(--ok); }
+  .muted { color: var(--muted); }
+  .coverage-banner { background: #eef2fc; border: 1px solid #c9d6f5; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.88rem; }
+  mark { background: #fff3b0; padding: 0 2px; }
+  .pagination { display: flex; gap: 10px; margin-top: 14px; font-size: 0.88rem; }
+  pre.evidence { white-space: pre-wrap; background: #f8f9fb; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav class="sidebar">
+    <div class="brand">Pyrus AI Hub</div>
+    <a href="/" class="{{ 'active' if active_nav == 'dashboard' else '' }}">Главная</a>
+    <a href="/search" class="{{ 'active' if active_nav == 'search' else '' }}">Поиск</a>
+    <a href="/tasks" class="{{ 'active' if active_nav == 'tasks' else '' }}">Задачи</a>
+    <a href="/analytics" class="{{ 'active' if active_nav == 'analytics' else '' }}">Аналитика по разрешённым источникам</a>
+    <a href="/sources" class="{{ 'active' if active_nav == 'sources' else '' }}">Источники</a>
+    <a href="/syncs" class="{{ 'active' if active_nav == 'syncs' else '' }}">Синхронизации</a>
+    <a href="/documents" class="{{ 'active' if active_nav in ['documents'] else '' }}">Документы</a>
+    <a href="/documents/quarantine" style="padding-left:30px;font-size:0.85rem;">Карантин</a>
+    <a href="/documents/errors" style="padding-left:30px;font-size:0.85rem;">Ошибки</a>
+    <a href="/documents/storage" style="padding-left:30px;font-size:0.85rem;">Хранилище</a>
+    <a href="/document-sync-runs" class="{{ 'active' if active_nav == 'document_sync_runs' else '' }}">Волны документов</a>
+    <a href="/document-policies" class="{{ 'active' if active_nav == 'document_policies' else '' }}">Политики доступа</a>
+    <a href="/knowledge" class="{{ 'active' if active_nav == 'knowledge' else '' }}">База знаний</a>
+    <a href="/knowledge/sync-runs" style="padding-left:30px;font-size:0.85rem;">История синхронизации БЗ</a>
+    <a href="/analysis-jobs" class="{{ 'active' if active_nav == 'analysis_jobs' else '' }}">ИИ-анализ</a>
+    <a href="/reviews" class="{{ 'active' if active_nav == 'reviews' else '' }}">Проверка результатов</a>
+    <a href="/executive" class="{{ 'active' if active_nav == 'executive' else '' }}">Executive (G5)</a>
+    <a href="/mappings/review" class="{{ 'active' if active_nav == 'mappings_review' else '' }}">Проверка mappings</a>
+    <a href="/counterparties" class="{{ 'active' if active_nav in ['counterparties','counterparties_review'] else '' }}">Контрагенты</a>
+    <a href="/data-quality" class="{{ 'active' if active_nav == 'data_quality' else '' }}">Качество данных G5</a>
+    <a href="/financial-mappings" class="{{ 'active' if active_nav in ['financial_mappings','financial_mappings_review'] else '' }}">Финансовые mappings</a>
+    <a href="/access/users" class="{{ 'active' if active_nav == 'access' else '' }}">Пользователи и доступ</a>
+    <a href="/audit" class="{{ 'active' if active_nav == 'audit' else '' }}">Аудит</a>
+    <a href="/settings" class="{{ 'active' if active_nav == 'settings' else '' }}">Настройки</a>
+  </nav>
+  <main>
+    <div class="topbar">
+      <div>{% block heading %}{% endblock %}</div>
+      {% if current_user %}
+      <form method="post" action="/logout">
+        <span class="muted">{{ current_user.username }}</span>
+        <button type="submit">Выйти</button>
+      </form>
+      {% endif %}
+    </div>
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>
