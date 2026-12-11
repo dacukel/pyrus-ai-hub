@@ -106,11 +106,37 @@ def test_record_without_content_on_disk_names_the_reason(db_session: Session) ->
     assert "secure_download_url" not in result
 
 
+def test_ready_file_without_public_artifact_url_names_delivery_blocker(
+    db_session: Session,
+) -> None:
+    """Готовый бинарник не должен выдавать заведомо битую localhost-ссылку."""
+    settings = get_settings()
+    payload = b"ready but no public gateway"
+    key = storage.write_to_quarantine(
+        hashlib.sha256(payload).hexdigest(), payload, settings
+    )
+    storage.promote_to_clean(key, settings)
+    document = _make_document(db_session, storage_key=key)
+
+    try:
+        result = tools.fetch_document_file_tool(
+            db_session, document.id, settings=settings
+        )
+        assert result is not None
+        assert result["delivery_mode"] == "unavailable"
+        assert result["error"] == "ARTIFACT_PUBLIC_URL_NOT_CONFIGURED"
+        assert "secure_download_url" not in result
+    finally:
+        (storage.clean_dir(settings) / key).unlink(missing_ok=True)
+
+
 def test_real_file_is_delivered_by_one_time_link(db_session: Session) -> None:
     """Сквозной путь: зашифрованный файл в хранилище -> расшифровка ->
     одноразовая подписанная ссылка. Размер сверяется с исходным, чтобы
     ловить порчу при шифровании/расшифровке, а не только факт выдачи."""
-    settings = get_settings()
+    settings = get_settings().model_copy(
+        update={"public_artifact_base_url": "https://artifacts.example.test"}
+    )
     payload = b"%PDF-1.4 sample payload for fetch_document_file\n" * 32
     key = storage.write_to_quarantine(
         hashlib.sha256(payload).hexdigest(), payload, settings
