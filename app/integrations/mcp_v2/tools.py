@@ -378,24 +378,6 @@ def fetch_document_file_tool(
             "detail": "Метаданные есть, самого файла в хранилище Hub нет.",
         }
 
-    # Secure MCP Tunnel переносит только MCP-транспорт. Он не делает
-    # произвольный HTTP /artifacts/{token} доступным ChatGPT. Поэтому
-    # внутренний app_base_url (обычно 127.0.0.1) нельзя использовать как
-    # внешнюю ссылку: такая ссылка выглядела бы готовой, но гарантированно
-    # закончилась бы Connection refused у вызывающего клиента.
-    if not settings.public_artifact_base_url.strip():
-        return {
-            **base,
-            "delivery_mode": "unavailable",
-            "error": "ARTIFACT_PUBLIC_URL_NOT_CONFIGURED",
-            "detail": (
-                "Для выдачи оригинала нужен публичный HTTPS-адрес gateway "
-                "/artifacts/. Secure MCP Tunnel передаёт только MCP-запросы; "
-                "локальный app_base_url не подходит. Настройте "
-                "PUBLIC_ARTIFACT_BASE_URL и artifact gateway."
-            ),
-        }
-
     try:
         content = storage.read_decrypted(document.storage_key, settings=settings)
     except FileNotFoundError:
@@ -411,6 +393,29 @@ def fetch_document_file_tool(
             "delivery_mode": "unavailable",
             "error": "FILE_READ_FAILED",
             "detail": str(exc)[:200],
+        }
+
+    # Secure MCP Tunnel переносит только MCP-транспорт. Он не делает
+    # произвольный HTTP /artifacts/{token} доступным ChatGPT. Поэтому
+    # внутренний app_base_url (обычно 127.0.0.1) нельзя использовать как
+    # внешнюю ссылку: такая ссылка выглядела бы готовой, но гарантированно
+    # закончилась бы Connection refused у вызывающего клиента.
+    #
+    # Проверка содержимого намеренно выполняется раньше этой проверки: если
+    # файл уже потерян из локального хранилища, вызывающий должен получить
+    # конкретный FILE_CONTENT_MISSING, а не менее информативную ошибку
+    # конфигурации внешнего шлюза.
+    if not settings.public_artifact_base_url.strip():
+        return {
+            **base,
+            "delivery_mode": "unavailable",
+            "error": "ARTIFACT_PUBLIC_URL_NOT_CONFIGURED",
+            "detail": (
+                "Для выдачи оригинала нужен публичный HTTPS-адрес gateway "
+                "/artifacts/. Secure MCP Tunnel передаёт только MCP-запросы; "
+                "локальный app_base_url не подходит. Настройте "
+                "PUBLIC_ARTIFACT_BASE_URL и artifact gateway."
+            ),
         }
 
     try:

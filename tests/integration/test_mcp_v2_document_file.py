@@ -146,7 +146,9 @@ def test_real_file_is_delivered_by_one_time_link(db_session: Session) -> None:
 
     artifact_id: str | None = None
     try:
-        result = tools.fetch_document_file_tool(db_session, document.id)
+        result = tools.fetch_document_file_tool(
+            db_session, document.id, settings=settings
+        )
         assert result is not None, "видимый документ с файлом обязан вернуть ссылку"
         assert "error" not in result, result.get("detail")
         assert result["delivery_mode"] == "signed_url"
