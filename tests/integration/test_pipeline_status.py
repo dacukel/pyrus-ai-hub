@@ -18,7 +18,9 @@ def test_returns_totals_and_remaining(db_session: Session) -> None:
     s = get_pipeline_status(db_session)
     assert s["documents_total"] >= 0
     assert s["terminal_status_count"] >= 0
-    assert s["remaining"] == s["documents_total"] - s["terminal_status_count"]
+    assert s["remaining"] == s["pending"]
+    assert s["coverage_basis"] == "discovered_attachments"
+    assert 0 <= s["processed_share_pct"] <= 100
 
 
 def test_checkpoint_reflects_processed_share(db_session: Session) -> None:
@@ -95,14 +97,27 @@ def test_throughput_is_measured_when_documents_recently_completed(db_session: Se
         text(
             """
             SELECT count(*) FROM documents
-            WHERE download_status = ANY(:terminal)
+            WHERE extraction_status = 'DONE'
               AND updated_at > now() - interval '24 hours'
             """
         ),
-        {"terminal": list(TERMINAL_STATUSES)},
     ).scalar_one()
     status = get_pipeline_status(db_session)
     if recent:
         assert status["throughput"]["documents_per_hour_24h"] is not None, (
             f"{recent} документов завершено за 24ч, но скорость не измерена"
         )
+
+
+def test_pipeline_and_coverage_share_downloaded_and_processed_semantics(
+    db_session: Session,
+) -> None:
+    from app.services.documents.pipeline_status import get_pipeline_status
+    from app.services.sweeps import pipeline_coverage
+
+    status = get_pipeline_status(db_session)
+    coverage = pipeline_coverage(db_session)["documents"]
+    assert status["stages"]["downloaded"] == coverage["downloaded"]
+    assert status["stages"]["extracted"] == coverage["processed"]
+    assert status["stages"]["indexed"] == coverage["indexed_documents"]
+    assert status["pending"] == coverage["pending"]

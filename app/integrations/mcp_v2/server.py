@@ -1585,7 +1585,7 @@ def search_participant_activity(
         db.close()
 
 
-@mcp.tool(name="get_sync_coverage", description="Честные показатели полноты: сколько вложений обнаружено, скачано, разобрано и проиндексировано, сколько ещё в очереди, самая старая необработанная запись, темп в час и прогноз разбора очереди; цепочки версий файлов; сколько источников закрыто правами Pyrus; сколько задач имеют накопленную историю. Отвечает на вопрос «чего Hub ещё не успел».", annotations=_READ_ONLY)
+@mcp.tool(name="get_sync_coverage", description="Честные показатели синхронизации и документного конвейера: discovered, downloaded по сохранённому SHA-256, AV passed, processed/extracted, OCR documents/pages, indexed, pending, failed, unsupported, quarantined, oldest pending, throughput за 1/6/24 часа и ETA; цепочки версий файлов; доступные/заблокированные источники; накопленная история. coverage_percent считается от discovered, а declared attachments может быть неизвестен, если Pyrus API не отдаёт общий счётчик. Отвечает на вопрос «чего Hub ещё не успел».", annotations=_READ_ONLY)
 def get_sync_coverage() -> dict[str, Any]:
     db = SessionLocal()
     try:

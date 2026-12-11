@@ -159,7 +159,8 @@ services:
     env_file: .env
     extra_hosts: *hub_host_gateway
     command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO",
-              "-Q", "document_download,document_extract,document_index", "--concurrency=6",
+              "-Q", "document_download,document_extract,document_index",
+              "--concurrency=${DOCUMENT_WORKER_CONCURRENCY:-2}",
               "-n", "worker_documents@%h"]
     # Самый крупный потребитель памяти (живое измерение: 1.185GiB при
     # активном извлечении) — лимит с запасом, но конечный.
@@ -177,7 +178,9 @@ services:
     healthcheck:
       test: ["CMD", "celery", "-A", "app.celery_app.celery_app", "inspect", "ping"]
       interval: 30s
-      timeout: 10s
+      # inspect ping может ждать CPU во время PDF/XLSX extraction; короткий
+      # healthcheck ошибочно помечал живой worker unhealthy на маленькой VM.
+      timeout: 30s
       retries: 5
       start_period: 20s
 
@@ -198,7 +201,7 @@ services:
     env_file: .env
     extra_hosts: *hub_host_gateway
     command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO",
-              "-Q", "ocr", "--concurrency=4", "-n", "worker_ocr@%h"]
+              "-Q", "ocr", "--concurrency=${OCR_WORKER_CONCURRENCY:-1}", "-n", "worker_ocr@%h"]
     mem_limit: 3072m
     networks:
       - backend
@@ -213,7 +216,7 @@ services:
     healthcheck:
       test: ["CMD", "celery", "-A", "app.celery_app.celery_app", "inspect", "ping"]
       interval: 30s
-      timeout: 10s
+      timeout: 30s
       retries: 5
       start_period: 20s
 

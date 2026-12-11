@@ -152,6 +152,9 @@ def _document_state_counts(db: Session) -> dict[str, int]:
 
 
 def get_pipeline_status(db: Session) -> dict[str, Any]:
+    from app.services.documents.metrics import get_document_metrics
+
+    metrics = get_document_metrics(db)
     by_status = {
         r["download_status"]: int(r["n"])
         for r in db.execute(
@@ -162,43 +165,25 @@ def get_pipeline_status(db: Session) -> dict[str, Any]:
     by_status = {str(k).lower(): v for k, v in by_status.items()}
     total = sum(by_status.values())
     terminal = sum(by_status.get(s.lower(), 0) for s in TERMINAL_STATUSES)
-    remaining = total - terminal
+    # ``remaining`` is the actionable queue, not "all rows that are not
+    # terminal". Failed/unsupported/quarantined outcomes must not inflate ETA.
+    remaining = int(metrics["pending"])
 
-    extraction = db.execute(
-        text(
-            """
-            SELECT count(*) FILTER (WHERE status = 'DONE')               AS extracted,
-                   count(*) FILTER (WHERE used_ocr)                      AS ocr_documents,
-                   coalesce(sum(page_count) FILTER (WHERE used_ocr), 0)  AS ocr_pages,
-                   count(*) FILTER (WHERE status = 'FAILED')             AS failed,
-                   count(*) FILTER (WHERE status = 'UNSUPPORTED_FORMAT') AS unsupported,
-                   count(*) FILTER (WHERE status = 'PASSWORD_REQUIRED')  AS encrypted
-            FROM document_extractions
-            """
-        )
-    ).mappings().one()
-
-    indexed = db.execute(
-        text("SELECT count(DISTINCT document_version_id) AS n FROM document_fragments")
-    ).mappings().one()["n"]
-
-    rates = {f"documents_per_hour_{h}h": _rate_per_hour(db, h) for h in (1, 6, 24)}
-    # Для ETA берём самое свежее непустое окно: короткое отражает текущий
-    # темп, длинное — устойчивый. Если конвейер стоит, честный None.
-    effective = next(
-        (rates[k] for k in ("documents_per_hour_1h", "documents_per_hour_6h", "documents_per_hour_24h")
-         if rates[k]),
-        None,
-    )
-    eta_hours = round(remaining / effective, 1) if effective and remaining else None
+    rates = {
+        "documents_per_hour_1h": metrics["throughput_per_hour_1h"],
+        "documents_per_hour_6h": metrics["throughput_per_hour_6h"],
+        "documents_per_hour_24h": metrics["throughput_per_hour_24h"],
+    }
+    eta_hours = metrics["backlog_eta_hours"]
     eta_at = (
-        (_now() + datetime.timedelta(hours=eta_hours)).isoformat() if eta_hours else None
+        (_now() + datetime.timedelta(hours=eta_hours)).isoformat()
+        if eta_hours is not None else None
     )
 
-    processed_share = (terminal / total * 100) if total else 0.0
+    processed_share = metrics["coverage_percent"]
     checkpoint = next((name for pct, name in _CHECKPOINTS if processed_share >= pct), "D0")
 
-    failed_total = by_status.get("failed", 0)
+    failed_total = metrics["failed"]
     failure_rate = round(failed_total / terminal * 100, 2) if terminal else None
 
     return {
@@ -207,14 +192,19 @@ def get_pipeline_status(db: Session) -> dict[str, Any]:
         "terminal_status_count": terminal,
         "remaining": remaining,
         "processed_share_pct": round(processed_share, 2),
+        "coverage_basis": metrics["coverage_basis"],
+        "ready_count": metrics["ready"],
+        "ready_share_pct": metrics["ready_percent"],
         "checkpoint": checkpoint,
         "by_status": by_status,
         "stages": {
-            "downloaded": total - by_status.get("discovered", 0) - by_status.get("queued", 0),
-            "extracted": int(extraction["extracted"] or 0),
-            "ocr_completed": int(extraction["ocr_documents"] or 0),
-            "ocr_pages": int(extraction["ocr_pages"] or 0),
-            "indexed": int(indexed or 0),
+            "downloaded": metrics["downloaded"],
+            "av_passed": metrics["av_passed"],
+            "extracted": metrics["processed"],
+            "ocr_completed": metrics["ocr_documents"],
+            "ocr_pages": metrics["ocr_pages"],
+            "indexed": metrics["indexed_documents"],
+            "indexed_fragments": metrics["indexed_fragments"],
             "vision_completed": 0,
             "embedded": 0,
             "summarized": 0,
@@ -238,19 +228,26 @@ def get_pipeline_status(db: Session) -> dict[str, Any]:
             "vision": False, "embeddings": False, "summarization": False,
         },
         "failed": failed_total,
-        "unsupported": int(extraction["unsupported"] or 0),
-        "encrypted": int(extraction["encrypted"] or 0),
-        "quarantined": by_status.get("quarantined", 0),
-        "infected": by_status.get("infected", 0),
+        "unsupported": metrics["unsupported"],
+        "encrypted": metrics["encrypted"],
+        "quarantined": metrics["quarantined"],
+        "infected": metrics["infected"],
+        "failed_download": metrics["failed_download"],
+        "failed_extract": metrics["failed_extract"],
+        "pending": metrics["pending"],
+        "oldest_pending_at": metrics["oldest_pending_at"],
         "failure_rate_pct": failure_rate,
         "throughput": rates,
         "estimated_remaining_hours": eta_hours,
         "estimated_completion_at": eta_at,
         "note": (
-            "ETA рассчитан по фактической скорости за последнее непустое окно "
-            "(1/6/24 ч), а не по номиналу расписания. None означает, что за "
-            "окнами не завершился ни один документ — конвейер стоит, и это "
-            "показывается честно, а не оптимистичной оценкой. "
+            "downloaded — это наличие сохранённого SHA-256, а processed — "
+            "успешный extraction. coverage_percent считается от discovered, "
+            "потому что Pyrus не отдаёт надёжный общий declared attachments. "
+            "ETA рассчитан по фактической скорости успешного extraction за "
+            "последнее непустое окно (1/6/24 ч), а не по номиналу расписания. "
+            "None означает, что за окнами не завершился ни один документ — "
+            "конвейер стоит, и это показывается честно. "
             "vision/embeddings/summarization: stages_implemented=false — "
             "стадии не построены, нули не означают простой."
         ),

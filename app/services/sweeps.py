@@ -282,48 +282,10 @@ def pipeline_coverage(db: Session) -> dict[str, Any]:
     Считается по фактическим статусам, а не по кэшу: цель — чтобы ответ
     «сколько Hub ещё не успел» нельзя было приукрасить.
     """
-    docs = db.execute(
-        text(
-            """
-            SELECT
-              count(*)                                                    AS discovered,
-              count(*) FILTER (WHERE download_status IN ('READY','CLEAN'))AS downloaded,
-              count(*) FILTER (WHERE scan_status = 'CLEAN')               AS av_passed,
-              count(*) FILTER (WHERE extraction_status = 'DONE')          AS processed,
-              count(*) FILTER (WHERE download_status = 'DISCOVERED')      AS pending,
-              count(*) FILTER (WHERE download_status = 'FAILED')          AS failed_download,
-              count(*) FILTER (WHERE extraction_status = 'FAILED')        AS failed_extract,
-              count(*) FILTER (WHERE extraction_status = 'UNSUPPORTED_FORMAT') AS unsupported,
-              count(*) FILTER (WHERE download_status = 'QUARANTINED')     AS quarantined,
-              count(DISTINCT root_file_id)                                AS version_chains,
-              count(*) FILTER (WHERE root_file_id IS NOT NULL)            AS superseding_versions,
-              min(created_at) FILTER (WHERE download_status = 'DISCOVERED') AS oldest_pending_at
-            FROM documents
-            """
-        )
-    ).mappings().one()
+    from app.services.documents.metrics import get_document_metrics, pending_by_sensitivity
 
-    indexed = db.execute(text("SELECT count(*) FROM document_fragments")).scalar() or 0
-    per_hour = db.execute(
-        text(
-            "SELECT count(*) FROM documents WHERE download_status IN ('READY','CLEAN') "
-            "AND updated_at > now() - interval '1 hour'"
-        )
-    ).scalar() or 0
-
-    pending = int(docs["pending"])
-    eta_hours = round(pending / per_hour, 1) if per_hour else None
-    total = int(docs["discovered"]) or 1
-
-    by_sensitivity = [
-        {"sensitivity": r["sensitivity"], "pending": int(r["pending"])}
-        for r in db.execute(
-            text(
-                "SELECT sensitivity, count(*) AS pending FROM documents "
-                "WHERE download_status = 'DISCOVERED' GROUP BY 1 ORDER BY 2 DESC"
-            )
-        ).mappings()
-    ]
+    metrics = get_document_metrics(db)
+    by_sensitivity = pending_by_sensitivity(db)
 
     sources = db.execute(
         text(
@@ -348,28 +310,12 @@ def pipeline_coverage(db: Session) -> dict[str, Any]:
 
     return {
         "documents": {
-            "discovered": int(docs["discovered"]),
-            "downloaded": int(docs["downloaded"]),
-            "av_passed": int(docs["av_passed"]),
-            "processed": int(docs["processed"]),
-            "indexed_fragments": int(indexed),
-            "pending": pending,
-            "failed_download": int(docs["failed_download"]),
-            "failed_extract": int(docs["failed_extract"]),
-            "unsupported": int(docs["unsupported"]),
-            "quarantined": int(docs["quarantined"]),
-            "coverage_percent": round(100.0 * int(docs["processed"]) / total, 1),
-            "oldest_pending_at": (
-                docs["oldest_pending_at"].isoformat()
-                if docs["oldest_pending_at"] else None
-            ),
-            "throughput_per_hour": int(per_hour),
-            "backlog_eta_hours": eta_hours,
+            **metrics,
             "pending_by_sensitivity": by_sensitivity,
         },
         "file_versions": {
-            "version_chains": int(docs["version_chains"] or 0),
-            "superseding_versions": int(docs["superseding_versions"] or 0),
+            "version_chains": metrics["version_chains"],
+            "superseding_versions": metrics["superseding_versions"],
         },
         "sources": {
             "syncing_last_24h": int(sources["syncing"] or 0),
@@ -382,6 +328,8 @@ def pipeline_coverage(db: Session) -> dict[str, Any]:
         "sweeps": sweep_status(db),
         "document_storage": document_storage_reachable(db),
         "limitations": [
+            "Pyrus не отдаёт надёжный общий declared attachments для всей "
+            "разрешённой области; coverage_percent считается от discovered.",
             "Формы без доступа у технической учётной записи не синхронизируются "
             "и в показатели не входят вовсе.",
             "Прежнее значение поля Pyrus не отдаёт: до первого снимка оно "
