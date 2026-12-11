@@ -1,5 +1,5 @@
-"""Продолжение Этапа G4, раздел 17/24: watchdog для документов, застрявших
-в DOWNLOADING/SCANNING/EXTRACTING дольше порога."""
+"""Продолжение Этапа G4, раздел 17/24: watchdog возвращает застрявшие
+документы в очередь, не превращая сбой worker в терминальную ошибку файла."""
 
 import datetime
 import uuid
@@ -30,13 +30,13 @@ def _make_document(db: Session, status: DocumentPipelineStatus, minutes_ago: int
     return document
 
 
-def test_watchdog_marks_stale_downloading_as_failed(db_session: Session) -> None:
+def test_watchdog_requeues_stale_downloading(db_session: Session) -> None:
     document = _make_document(db_session, DocumentPipelineStatus.DOWNLOADING, minutes_ago=60)
     recovered = detect_and_recover_stalled_documents(db_session, threshold_minutes=30)
     assert recovered >= 1
     db_session.refresh(document)
-    assert document.download_status == DocumentPipelineStatus.FAILED
-    assert "Watchdog" in document.error
+    assert document.download_status == DocumentPipelineStatus.DISCOVERED
+    assert document.error is None
 
 
 def test_watchdog_ignores_recent_downloading(db_session: Session) -> None:
@@ -46,7 +46,7 @@ def test_watchdog_ignores_recent_downloading(db_session: Session) -> None:
     assert document.download_status == DocumentPipelineStatus.SCANNING
 
 
-def test_watchdog_marks_stale_queued_as_failed(db_session: Session) -> None:
+def test_watchdog_requeues_stale_queued(db_session: Session) -> None:
     """GATE D.2: claim_discovered_documents переводит DISCOVERED -> QUEUED
     атомарно ДО начала обработки — если worker убит между claim'ом и
     стартом _run_pipeline (напр. deploy --force-recreate), документ иначе
@@ -56,8 +56,8 @@ def test_watchdog_marks_stale_queued_as_failed(db_session: Session) -> None:
     recovered = detect_and_recover_stalled_documents(db_session, threshold_minutes=30)
     assert recovered >= 1
     db_session.refresh(document)
-    assert document.download_status == DocumentPipelineStatus.FAILED
-    assert "Watchdog" in document.error
+    assert document.download_status == DocumentPipelineStatus.DISCOVERED
+    assert document.error is None
 
 
 def test_watchdog_ignores_quarantined_status(db_session: Session) -> None:
