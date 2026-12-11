@@ -398,7 +398,7 @@ export APP_VERSION="$(git describe --tags --always 2>/dev/null || printf '%s' "$
 
 section "Шаг 6/6 — сборка, миграции и запуск"
 info "Собираю Docker-образы и запускаю API, синхронизацию, OCR, MCP и документный контур."
-docker compose build api worker worker_documents worker_ocr worker_ai worker_finance beat mcp mcp_v2 artifact_gateway
+docker compose build api worker worker_documents worker_ocr worker_ai worker_finance beat mcp mcp_v2
 docker compose --profile mcp_v2 up -d
 docker compose exec -T api alembic upgrade head
 ok "Docker-образы запущены, схема БД обновлена"

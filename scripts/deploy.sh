@@ -60,11 +60,11 @@ fi
 # worker_ai/worker_finance добавлены к обязательному набору сервисов
 # деплоя (та же причина, что и историческое включение mcp_v2 выше: любой
 # деплой без них оставлял бы их на СТАРОМ образе без нового кода).
-# GATE E.4C.3: artifact_gateway включён в штатный деплой, чтобы правка
-# deploy/nginx/artifact-gateway.conf применялась той же процедурой, а не
-# руками. Образ nginx не собирается (build его пропускает), но
-# --force-recreate перечитает конфигурацию.
-SERVICES="${DEPLOY_SERVICES:-api worker worker_documents worker_ocr worker_ai worker_finance beat mcp mcp_v2 artifact_gateway}"
+# artifact_gateway намеренно не входит в обычный деплой: nginx требует
+# заранее выпущенные TLS-сертификаты и на чистой установке иначе уходит в
+# restart-loop. После настройки HTTPS его можно включить явно через
+# `docker compose --profile artifacts up -d artifact_gateway`.
+SERVICES="${DEPLOY_SERVICES:-api worker worker_documents worker_ocr worker_ai worker_finance beat mcp mcp_v2}"
 
 echo "=== 1. git status/diff (что будет задеплоено) ==="
 git status --short

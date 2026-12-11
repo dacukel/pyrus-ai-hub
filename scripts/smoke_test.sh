@@ -105,8 +105,8 @@ check "MCP /healthz (127.0.0.1:8090) -> 200" \
 check "MCP /mcp без токена -> 401 (внутренняя аутентификация активна)" \
     "test \"\$(curl -sS -o /dev/null -w '%{http_code}' -X POST 'http://127.0.0.1:8090/mcp')\" = 401"
 
-check "MCP /healthz недоступен из LAN (только 127.0.0.1)" \
-    "! curl -fsS --max-time 2 -o /dev/null 'http://127.0.0.1:8090/healthz'"
+check "MCP порт опубликован только на loopback" \
+    "docker compose port mcp 8090 | grep -Eq '^127\\.0\\.0\\.1:'"
 
 # Продолжение Этапа G4, раздел 30: документный контур — отдельно от MCP v1/v2,
 # не расширяет поверхность MCP v1 (проверяется отдельно тестом изоляции).
@@ -152,8 +152,8 @@ if grep -q '^ENABLE_MCP_V2=true' .env 2>/dev/null; then
         "docker compose ps mcp_v2 --format '{{.Status}}' | grep -qi healthy"
     check "mcp_v2 /mcp без токена -> 401" \
         "test \"\$(curl -sS -o /dev/null -w '%{http_code}' -X POST 'http://127.0.0.1:8092/mcp')\" = 401"
-    check "mcp_v2 /healthz недоступен из LAN (только 127.0.0.1)" \
-        "! curl -fsS --max-time 2 -o /dev/null 'http://127.0.0.1:8092/healthz'"
+    check "mcp_v2 порт опубликован только на loopback" \
+        "docker compose port mcp_v2 8092 | grep -Eq '^127\\.0\\.0\\.1:'"
 else
     check "mcp_v2 контейнер НЕ запущен (ENABLE_MCP_V2 не true в .env)" \
         "test -z \"\$(docker compose ps mcp_v2 --format '{{.Name}}' 2>/dev/null)\""
