@@ -10,7 +10,7 @@ User=pyrus-ai-hub-tunnel
 Group=pyrus-ai-hub-tunnel
 EnvironmentFile=/etc/pyrus-ai-hub/mcp-tunnel.env
 # Pass only the protected file path; the environment variable must contain a literal key.
-ExecStart=/usr/local/bin/tunnel-client run --control-plane.api-key file:/etc/pyrus-ai-hub/tunnel-runtime.key --log.level=info --log.format=struct-text
+ExecStart=/usr/local/bin/tunnel-client run --control-plane.api-key file:/etc/pyrus-ai-hub-tunnel/tunnel-runtime.key --log.level=info --log.format=struct-text
 WorkingDirectory=/var/lib/pyrus-ai-hub-tunnel
 Restart=always
 RestartSec=5

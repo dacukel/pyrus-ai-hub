@@ -429,16 +429,18 @@ if [[ "$configure_tunnel" -eq 1 ]]; then
   tunnel_service_user=pyrus-ai-hub-tunnel
   tunnel_service_dir=/var/lib/pyrus-ai-hub-tunnel
   tunnel_env=/etc/pyrus-ai-hub/mcp-tunnel.env
-  tunnel_key_file=/etc/pyrus-ai-hub/tunnel-runtime.key
+  tunnel_secret_dir=/etc/pyrus-ai-hub-tunnel
+  tunnel_key_file=$tunnel_secret_dir/tunnel-runtime.key
   if ! id "$tunnel_service_user" >/dev/null 2>&1; then
     useradd --system --home-dir "$tunnel_service_dir" --create-home \
       --shell /usr/sbin/nologin "$tunnel_service_user"
   fi
   install -d -o "$tunnel_service_user" -g "$tunnel_service_user" -m 0700 "$tunnel_service_dir"
+  install -d -o root -g "$tunnel_service_user" -m 0750 "$tunnel_secret_dir"
   install -o root -g "$tunnel_service_user" -m 0640 /dev/null "$tunnel_key_file"
   printf '%s\n' "$tunnel_key" >"$tunnel_key_file"
   chmod 0640 "$tunnel_key_file"
-  tunnel_header=/etc/pyrus-ai-hub/mcp-header
+  tunnel_header=$tunnel_secret_dir/mcp-header
   install -o root -g "$tunnel_service_user" -m 0640 /dev/null "$tunnel_header"
   { printf 'Bearer '; tr -d '\r\n' <"$key_file"; printf '\n'; } >"$tunnel_header"
   chown root:"$tunnel_service_user" "$tunnel_header"

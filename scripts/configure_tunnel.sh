@@ -11,8 +11,9 @@ warn() { printf 'ВНИМАНИЕ: %s\n' "$*" >&2; }
 [[ "$(id -u)" -eq 0 ]] || fail "запустите через sudo"
 
 TUNNEL_ENV=/etc/pyrus-ai-hub/mcp-tunnel.env
-TUNNEL_KEY_FILE=/etc/pyrus-ai-hub/tunnel-runtime.key
-TUNNEL_HEADER_FILE=/etc/pyrus-ai-hub/mcp-header
+TUNNEL_SECRET_DIR=/etc/pyrus-ai-hub-tunnel
+TUNNEL_KEY_FILE=$TUNNEL_SECRET_DIR/tunnel-runtime.key
+TUNNEL_HEADER_FILE=$TUNNEL_SECRET_DIR/mcp-header
 INTEGRATION_KEY_FILE=/etc/pyrus-ai-hub/chatgpt-integration.key
 SERVICE=pyrus-ai-hub-mcp-tunnel.service
 SERVICE_USER=pyrus-ai-hub-tunnel
@@ -21,6 +22,7 @@ SERVICE_USER=pyrus-ai-hub-tunnel
 [[ -f "/etc/systemd/system/$SERVICE" ]] || fail "служба Tunnel не установлена; сначала запустите $ROOT_DIR/scripts/install.sh"
 [[ -x /usr/local/bin/tunnel-client ]] || fail "не найден tunnel-client; повторите установку Hub"
 id "$SERVICE_USER" >/dev/null 2>&1 || fail "не найден системный пользователь tunnel-client"
+install -d -o root -g "$SERVICE_USER" -m 0750 "$TUNNEL_SECRET_DIR"
 [[ -s "$INTEGRATION_KEY_FILE" ]] || fail "не найден локальный read-only MCP-ключ Hub"
 
 existing_tunnel_id="$(awk -F= '/^CONTROL_PLANE_TUNNEL_ID=/{print substr($0, index($0, "=") + 1); exit}' "$TUNNEL_ENV")"
