@@ -236,12 +236,19 @@ Tunnel ID и Runtime API key — это разные значения.
 проектная принадлежность сама по себе не даёт права запускать туннель.
 
 В установщик вставляется именно этот Runtime API key. Не вставляйте туда Pyrus
-key, VLESS-ссылку, project key без tunnel permissions или Tracking ID. Если
+key, VLESS-ссылку, обычный проектный ключ `sk-proj-...`, Tracking ID `key_...`
+или Admin API key. `sk-proj-...` предназначен для запросов к моделям проекта,
+а не для запуска Secure MCP Tunnel. Если
 после установки статус показывает `activating`/`failed`, а в журнале есть
 `control plane API key is malformed` или проверка ключа даёт `HTTP 403`, ключ
 нужно создать заново в той же Platform organization, где создан Tunnel. В нём
 должно быть ровно право `Tunnels: Read + Use`. После этого повторите установщик
 и заполните только шаг Tunnel — остальные значения можно сохранить Enter.
+
+Важно: после нажатия **Create new secret key** OpenAI показывает полный Runtime
+API key только один раз. Вставьте именно секрет, начинающийся с `sk-`, из этого
+окна. Поле **Tracking ID** (`key_...`) и уже скрытая строка `sk-...` в карточке
+ключа не подходят: если секрет потерян, создайте новый Runtime key.
 
 ### 2. Tunnel ID
 

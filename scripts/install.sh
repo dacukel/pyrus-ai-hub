@@ -96,6 +96,7 @@ validate_tunnel_key_hint() {
   case "$value" in
     key_*) fail "введён Tracking ID (key_...). Нужен полный секретный Runtime API key, который показывается один раз после Create new secret key" ;;
     tunnel_*) fail "введён Tunnel ID. Нужен отдельный Runtime API key с Tunnels Read + Use" ;;
+    sk-proj-*) fail "введён обычный Project API key (sk-proj-...). Для tunnel-client нужен отдельный Runtime API key из Organization → API keys с правами Tunnels Read + Use; скопируйте его секрет сразу после создания" ;;
   esac
   if [[ "$value" != sk-* ]]; then
     warn "Ключ не начинается с sk-. Проверьте, что это полный секрет OpenAI, а не Tracking ID или Tunnel ID."
