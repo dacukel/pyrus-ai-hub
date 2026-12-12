@@ -10,5 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Release hygiene must also cover reachable Git history, not only
+          # the latest tree: deleting a secret from README does not remove it
+          # from a public commit.
+          fetch-depth: 0
       - name: Validate release surface
         run: bash scripts/check_release.sh

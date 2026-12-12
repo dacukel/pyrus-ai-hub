@@ -26,6 +26,21 @@ if git grep -n -I -E "$secret_pattern" -- ':!uv.lock' ':!tests/**' ':!scripts/ch
   fail "secret or tenant-specific endpoint pattern found"
 fi
 
+# A secret removed in the latest commit is still public in Git history.  CI
+# checks every reachable commit as well; only file/line coordinates are shown
+# on failure, never the matched content.
+: > /tmp/pyrus-ai-hub-history-secret-scan.txt
+while IFS= read -r commit; do
+  if git grep -n -I -E "$secret_pattern" "$commit" -- ':!uv.lock' ':!tests/**' ':!scripts/check_release.sh' ':!app/services/redaction.py' >>/tmp/pyrus-ai-hub-history-secret-scan.txt; then
+    :
+  fi
+done < <(git rev-list --all)
+if [[ -s /tmp/pyrus-ai-hub-history-secret-scan.txt ]]; then
+  echo "История Git содержит потенциальные секреты (содержимое скрыто):" >&2
+  cut -d: -f1,2,3 /tmp/pyrus-ai-hub-history-secret-scan.txt >&2
+  fail "secret or tenant-specific endpoint pattern found in Git history"
+fi
+
 # Keep the Web UI, operational API and metrics local-only. This is a
 # regression guard for the default deployment boundary.
 grep -Fq '      - "127.0.0.1:8080:8080"' docker-compose.yml || \
