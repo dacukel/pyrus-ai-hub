@@ -175,7 +175,7 @@ def build_coverage_manifest(
               note="Заголовки колонок справочников."),
         entry("attachments_metadata", local_count=local["attachments_metadata"], status=COVERED,
               note="Метаданные вложений из карточек задач."),
-        entry("attachment_binaries", local_count=local["attachments_metadata"], status=PARTIAL,
+        entry("attachment_binaries", local_count=local["attachment_binaries"], status=PARTIAL,
               note=(
                   f"Скачано {local['attachment_binaries']} из "
                   f"{local['attachments_metadata']} — документный конвейер продолжает работу."
