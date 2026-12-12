@@ -60,8 +60,27 @@ def build_coverage_manifest(
         "forms": _scalar(db, "SELECT count(*) FROM pyrus_sources WHERE source_type='FORM'"),
         "lists": _scalar(db, "SELECT count(*) FROM pyrus_sources WHERE source_type='LIST'"),
         "tasks": _scalar(db, "SELECT count(*) FROM pyrus_tasks"),
+        # Internal sources keep the canonical payload in normalized_payload;
+        # only sensitive sources require the encrypted column.  Counting
+        # encrypted rows alone falsely reported zero task details on a normal
+        # installation.
         "task_details": _scalar(
+            db,
+            "SELECT count(*) FROM pyrus_tasks "
+            "WHERE encrypted_raw_payload IS NOT NULL OR normalized_payload IS NOT NULL",
+        ),
+        "task_details_encrypted": _scalar(
             db, "SELECT count(*) FROM pyrus_tasks WHERE encrypted_raw_payload IS NOT NULL"
+        ),
+        "task_details_plain": _scalar(
+            db,
+            "SELECT count(*) FROM pyrus_tasks "
+            "WHERE encrypted_raw_payload IS NULL AND normalized_payload IS NOT NULL",
+        ),
+        "task_details_missing": _scalar(
+            db,
+            "SELECT count(*) FROM pyrus_tasks "
+            "WHERE encrypted_raw_payload IS NULL AND normalized_payload IS NULL",
         ),
         "comments": _scalar(db, "SELECT count(*) FROM pyrus_comments"),
         "catalogs": _scalar(db, "SELECT count(*) FROM pyrus_catalogs"),
@@ -138,7 +157,12 @@ def build_coverage_manifest(
               last_success=freshness["last_sync_success"]),
         entry("task_details", local_count=local["task_details"], status=COVERED,
               remote_key="tasks",
-              note="GET /v4/tasks/{id} — полная карточка, хранится шифрованной.",
+              note=(
+                  "GET /v4/tasks/{id} — сохранена каноническая карточка. "
+                  "Для чувствительных источников полные значения доступны "
+                  "только при включённом AES-хранилище; открытая проекция "
+                  "может быть редактированной."
+              ),
               last_success=freshness["tasks_last_seen"]),
         entry("comments", local_count=local["comments"], status=COVERED,
               note="Комментарии из карточки задачи.",
@@ -214,6 +238,18 @@ def build_coverage_manifest(
         "total_endpoints": len(items),
         "blocked_sources": blocked,
         "freshness": dict(freshness),
+        "task_detail_storage": {
+            "any_payload": local["task_details"],
+            "encrypted_raw_payload": local["task_details_encrypted"],
+            "plain_or_redacted_normalized_payload": local["task_details_plain"],
+            "missing_payload": local["task_details_missing"],
+            "note": (
+                "encrypted_raw_payload — полная зашифрованная карточка для "
+                "confidential/restricted/highly_restricted; normalized_payload "
+                "для internal содержит каноническое представление, а для "
+                "чувствительных источников может быть редактированным."
+            ),
+        },
         "stale_source_warning": (
             "Статус LOCAL_EXCEEDS_REMOTE означает, что Hub хранит источники, которых "
             "API текущей identity больше не отдаёт. Их задачи остаются в базе, но "

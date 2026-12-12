@@ -306,6 +306,18 @@ def test_pipeline_state_is_computed_from_database(db_session: Session) -> None:
         assert a["severity"] in ("warning", "critical")
 
 
+def test_pipeline_state_distinguishes_payload_storage_modes(db_session: Session) -> None:
+    """Plain canonical payloads are not falsely reported as missing raw data."""
+    st = source_access.pipeline_state(db_session)
+    total = int(db_session.execute(text("SELECT count(*) FROM pyrus_tasks")).scalar_one())
+    assert st["tasks_with_any_payload"] + st["tasks_without_raw_payload"] == total
+    assert (
+        st["tasks_with_encrypted_raw_payload"]
+        + st["tasks_with_plain_normalized_payload"]
+        == st["tasks_with_any_payload"]
+    )
+
+
 def test_new_tools_are_registered_and_catalogued() -> None:
     from app.integrations.mcp_v2.server import TOOL_NAMES, mcp
 

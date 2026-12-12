@@ -211,8 +211,24 @@ def pipeline_state(db: Session) -> dict[str, Any]:
             "SELECT count(*) FROM documents WHERE created_at > now() - interval '1 hour'"),
         "documents_processed_last_hour": scalar(
             "SELECT count(*) FROM documents WHERE updated_at > now() - interval '1 hour'"),
+        # `encrypted_raw_payload` is intentionally NULL for internal sources:
+        # their canonical payload is safe to keep in `normalized_payload`.
+        # Counting those rows as "without raw payload" made the diagnostic
+        # claim that every task was incomplete, although every current task
+        # had a stored payload.  Keep the old key, but make it mean what it
+        # says and expose the storage mode explicitly.
+        "tasks_with_encrypted_raw_payload": scalar(
+            "SELECT count(*) FROM pyrus_tasks "
+            "WHERE encrypted_raw_payload IS NOT NULL"),
+        "tasks_with_plain_normalized_payload": scalar(
+            "SELECT count(*) FROM pyrus_tasks "
+            "WHERE encrypted_raw_payload IS NULL AND normalized_payload IS NOT NULL"),
+        "tasks_with_any_payload": scalar(
+            "SELECT count(*) FROM pyrus_tasks "
+            "WHERE encrypted_raw_payload IS NOT NULL OR normalized_payload IS NOT NULL"),
         "tasks_without_raw_payload": scalar(
-            "SELECT count(*) FROM pyrus_tasks WHERE encrypted_raw_payload IS NULL"),
+            "SELECT count(*) FROM pyrus_tasks "
+            "WHERE encrypted_raw_payload IS NULL AND normalized_payload IS NULL"),
     }
 
     alerts: list[dict[str, Any]] = []
