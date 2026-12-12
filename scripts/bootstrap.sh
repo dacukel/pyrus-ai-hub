@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+umask 077
+
 # One-command bootstrap for a fresh supported Ubuntu VM.
 REPO_URL="${PYRUS_HUB_REPO_URL:-https://github.com/dacukel/pyrus-ai-hub.git}"
 INSTALL_DIR="${PYRUS_HUB_INSTALL_DIR:-/opt/pyrus-ai-hub}"

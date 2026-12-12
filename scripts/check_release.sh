@@ -19,16 +19,27 @@ fi
 git diff --cached --check
 git diff --check
 
-if git grep -n -I -E '(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |OPENSSH |EC |)PRIVATE KEY-----)' -- ':!uv.lock' ':!tests/**' ':!scripts/check_release.sh' ':!app/services/redaction.py' >/tmp/pyrus-ai-hub-secret-scan.txt; then
-  cat /tmp/pyrus-ai-hub-secret-scan.txt >&2
+secret_pattern='(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |OPENSSH |EC |)PRIVATE KEY-----|vless://[^[:space:]]+@|key_[A-Za-z0-9_-]{12,}|tunnel_[A-Za-z0-9_-]{20,})'
+if git grep -n -I -E "$secret_pattern" -- ':!uv.lock' ':!tests/**' ':!scripts/check_release.sh' ':!app/services/redaction.py' >/tmp/pyrus-ai-hub-secret-scan.txt; then
+  echo "Файлы с потенциальными секретами (содержимое скрыто):" >&2
+  cut -d: -f1,2 /tmp/pyrus-ai-hub-secret-scan.txt >&2
   fail "secret or tenant-specific endpoint pattern found"
+fi
+
+# Keep the Web UI, operational API and metrics local-only. This is a
+# regression guard for the default deployment boundary.
+grep -Fq '      - "127.0.0.1:8080:8080"' docker-compose.yml || \
+  fail "the API port must be bound to loopback by default"
+if grep -Fq '      - "8080:8080"' docker-compose.yml; then
+  fail "the API must not be published on all host interfaces"
 fi
 
 # The public branch must stay tenant-neutral. This check is intentionally
 # generic: real tenant names, addresses and employee names must never be
 # encoded in a release guard or in the product itself.
 if git grep -n -I -E '(^|[^[:alnum:]])(10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]{1,3}\.[0-9]{1,3}|192\.168\.[0-9]{1,3}\.[0-9]{1,3}|/home/[A-Za-z0-9_.-]+)' -- ':!scripts/check_release.sh' ':!tests/**' >/tmp/pyrus-ai-hub-tenant-scan.txt; then
-  cat /tmp/pyrus-ai-hub-tenant-scan.txt >&2
+  echo "Файлы с потенциальными внутренними адресами (содержимое скрыто):" >&2
+  cut -d: -f1,2 /tmp/pyrus-ai-hub-tenant-scan.txt >&2
   fail "tenant-specific data or internal environment marker found"
 fi
 

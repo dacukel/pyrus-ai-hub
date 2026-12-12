@@ -1,53 +1,56 @@
-# Canonical payment model
+# Каноническая модель платежей
 
-This document describes tenant-neutral rules for payment processes. It
-contains no customer forms, IDs, totals or acceptance examples.
+Этот документ описывает нейтральные к конкретному владельцу правила для
+платёжных процессов. В репозитории нет форм, идентификаторов, сумм или
+примеров приёмки конкретной организации.
 
-## Why a canonical layer exists
+## Зачем нужен канонический слой
 
-Pyrus forms may contain several money fields in one task: a total, tax,
-discount, planned amount or outstanding balance. Adding every non-empty field
-would create a false total. Hub stores every discovered money field as a
-component and separately records the field selected as the payment fact.
+В одной задаче Pyrus может быть несколько денежных полей: итог, налог, скидка,
+плановая сумма или остаток. Сложение всех непустых полей создаёт ложный итог.
+Hub сохраняет каждое найденное денежное поле как компонент и отдельно фиксирует
+поле, выбранное как подтверждённый платёжный факт.
 
-`payment_facts` is the task-level view. `payment_fact_components` preserves the
-field-level explanation, including whether a component was included and why.
-The legacy field sum is not a payment metric.
+`payment_facts` — представление на уровне задачи. В
+`payment_fact_components` сохраняется объяснение на уровне полей: включён ли
+компонент в факт и почему. Старое сложение всех денежных полей не является
+платёжной метрикой.
 
-## Role resolution
+## Как определяется роль поля
 
-The role is selected from the normalized field name or an administrator-
-reviewed tenant mapping. It is never selected by position, maximum value or
-the first non-empty field.
+Роль выбирается по нормализованному имени поля или по сопоставлению,
+проверенному администратором конкретного Pyrus. Она никогда не определяется
+позицией поля, максимальным значением или первым непустым значением.
 
-Typical roles are:
+Типовые роли:
 
 `PAYMENT_TOTAL`, `VAT_AMOUNT`, `PAID_AMOUNT`, `OUTSTANDING_AMOUNT`,
 `ADVANCE_AMOUNT`, `REFUND_AMOUNT`, `BUDGET_AMOUNT`, `TAX_AMOUNT`,
 `DISCOUNT_AMOUNT`, `PENALTY_AMOUNT`, `OTHER_MONETARY_VALUE`,
 `UNKNOWN_MONETARY_VALUE`.
 
-## Resolution states
+## Состояния определения
 
-- `RESOLVED`: one explicit payment value is supported by configured rules.
-- `AMBIGUOUS`: multiple payment-like values remain and source mapping does not
-  prove which one is the total.
-- `NO_PAYMENT_AMOUNT`: the task contains no supported payment amount.
+- `RESOLVED`: одно явное платёжное значение подтверждено настроенными правилами;
+- `AMBIGUOUS`: осталось несколько похожих денежных значений, и сопоставление
+  не доказывает, какое из них является итогом;
+- `NO_PAYMENT_AMOUNT`: в задаче нет поддержанного платёжного значения.
 
-Every result includes the rule name, selected components, excluded components,
-currency and provenance. An ambiguous task remains searchable; it is not
-silently dropped.
+Каждый результат содержит имя правила, включённые и исключённые компоненты,
+валюту и provenance. Неоднозначная задача остаётся доступной для поиска и не
+исчезает молча.
 
-## Tenant setup
+## Настройка для конкретного владельца
 
-The default repository ships without a tenant field allowlist or form-specific
-mapping. After discovery, an administrator reviews the source catalog and
-generates or edits the allowlist. Finance, HR and other domain mappings are
-configuration for that tenant, not assumptions embedded in the product.
+В исходном репозитории нет allowlist полей и сопоставлений, привязанных к
+конкретным формам. После discovery администратор проверяет каталог источников
+и создаёт или редактирует allowlist. Финансовые, кадровые и другие предметные
+сопоставления являются настройкой этого владельца, а не скрытыми допущениями
+в продукте.
 
-## User-facing tools
+## Инструменты для пользователя
 
-The canonical layer feeds the payment register, payment calendar, outstanding
-payment view, period comparison, financial export and evidence tools. Each
-tool reports the selected date axis and coverage. If a mapping is missing, the
-answer is qualified instead of inferred.
+Канонический слой питает реестр платежей, календарь платежей, список
+неоплаченных сумм, сравнение периодов, финансовую выгрузку и инструменты
+доказательств. Каждый инструмент сообщает выбранную ось даты и покрытие. Если
+сопоставление отсутствует, ответ помечается как неполный, а не угадывается.

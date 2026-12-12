@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# Keep temporary files and newly created local configuration private during
+# the interactive first installation.
+umask 077
+
 # Pyrus AI Hub: reproducible first install.
 # Secrets are entered interactively and written only to local 600-protected files.
 
@@ -344,11 +348,11 @@ raw_key="$(keep_or_generate RAW_PAYLOAD_ENCRYPTION_KEY "$(generate_b64_key)")"
 doc_key="$(keep_or_generate DOCUMENT_ENCRYPTION_KEY "$(generate_b64_key)")"
 auth_key="$(keep_or_generate AUTH_TOKEN_ENCRYPTION_KEY "$(generate_b64_key)")"
 mcp_v2_token="$(keep_or_generate MCP_V2_INTERNAL_TOKEN "$(openssl rand -base64 48 | tr -d '=+/\n' | cut -c1-64)")"
-host_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
-host_ip="${host_ip:-127.0.0.1}"
-
 set_env APP_ENV production
-set_env APP_BASE_URL "http://${host_ip}:8080"
+# The web UI/API is bound to loopback by docker-compose. A remote UI requires
+# an explicitly configured HTTPS reverse proxy; MCP through Secure Tunnel does
+# not require exposing port 8080.
+set_env APP_BASE_URL "http://127.0.0.1:8080"
 # Production configuration requires Secure cookies.  The installer keeps this
 # invariant explicit; expose the UI through HTTPS before using browser login.
 set_env SESSION_COOKIE_SECURE true

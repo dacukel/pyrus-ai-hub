@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+umask 077
+
 # Installs an isolated Xray service for Hub's outbound OpenAI/tunnel traffic.
 # The VLESS URI is read from stdin and is never echoed or stored in Git.
 
